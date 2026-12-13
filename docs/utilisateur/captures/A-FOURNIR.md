@@ -9,7 +9,14 @@ flouter), recadrage serré sur l'élément utile.
 
 ## Reste à faire
 
-Rien d'obligatoire.
+| Fichier | Fiche | Ce qu'il faut montrer |
+|---|---|---|
+| `mac-github-versions.png` | installer-mac (§ 1) | À refaire : l'image actuelle montre un brouillon de la 0.9.0-beta.4. Page publique de la version courante, section **Assets** ouverte, fichier `-macOS.dmg` entouré en rouge |
+| `win-github-versions.png` | installer-windows (§ 1) | À refaire, même raison : fichier `-Windows-x64-setup.exe` entouré en rouge |
+| `win-smartscreen.png` | installer-windows (§ 2) | À refaire avec l'installateur de CPAL Diaporama (l'ancienne image, retirée, montrait un autre programme) : l'écran bleu avant et après le clic sur « Informations complémentaires » |
+
+Quand les deux images `*-github-versions` sont remplacées, retirez des fiches la phrase « L'image
+montre une version plus ancienne ».
 
 ## Facultatif
 
@@ -17,13 +24,13 @@ Rien d'obligatoire.
 |---|---|---|
 | `mac-autorisation-dossier.png` | installer-mac (§ 4) | Demande « CPAL Diaporama voudrait accéder aux fichiers du dossier… », si elle apparaît un jour au choix d'un dossier dans Documents, Images ou Bureau |
 
-## Déjà intégrées (2026-11-30)
+## Déjà intégrées
 
-Mac : `mac-github-versions`, `mac-dmg-glisser`, `mac-non-ouvert`,
+Mac : `mac-dmg-glisser`, `mac-non-ouvert`,
 `mac-reglages-ouvrir-quand-meme`, `mac-ouvrir-quand-meme-confirmer`, `mac-mot-de-passe`.
-Windows : `win-github-versions`, `win-smartscreen` (avant et après sur une seule image),
-`win-installateur-termine`. Lightroom : `lr-menu-parametre-predefini`,
+Windows : `win-installateur-termine`. Lightroom : `lr-menu-parametre-predefini`,
 `lr-fichier-parametre-enregistre`, `lr-importer-parametre`, `lr-collection-selectionnee`
-(vignettes floutées), `lr-export-dossier-destination` (liste de fichiers floutée). Application : `app-enregistrer-parametre` et les captures `app-*`.
+(vignettes floutées), `lr-export-dossier-destination` (liste de fichiers floutée). Application : `app-enregistrer-parametre`
+et les captures `app-*`, prises dans un navigateur avec les données fictives (`npm run dev`).
 
 Les originaux non floutés ne sont pas dans le dépôt.

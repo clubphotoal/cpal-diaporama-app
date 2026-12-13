@@ -11,13 +11,14 @@ Il y a deux façons de l'installer. Essayez d'abord la première.
 
 1. Ouvrez **CPAL Diaporama**. L'écran d'accueil propose le bouton
    **Installer le paramètre d'export Lightroom**.
-2. Cliquez dessus. Le titre du cadre devient « **Le paramètre d'export est installé** » et un
-   message vous rappelle de redémarrer Lightroom.
+2. Cliquez dessus. Le titre du cadre devient « **Le paramètre d'export est installé (version 1.0)** »
+   et un message vous rappelle de redémarrer Lightroom.
 3. **Fermez puis rouvrez Lightroom Classic** (il ne lit les nouveaux paramètres qu'au démarrage).
 4. Dans Lightroom, ouvrez le menu **Fichier › Exporter avec les paramètres prédéfinis**.
    Vous devez voir **CPAL Diaporama** dans la liste.
 
 ![Écran d'accueil de CPAL Diaporama : le bouton « Installer le paramètre d'export Lightroom » en haut](captures/app-accueil.png)
+
 ![Lightroom : menu Fichier › Exporter avec les paramètres prédéfinis, « CPAL Diaporama » en bas de la liste](captures/lr-menu-parametre-predefini.png)
 
 Si l'accueil indique plus tard **« Une nouvelle version du paramètre est disponible »**,
@@ -25,7 +26,8 @@ cliquez sur **Mettre à jour le paramètre d'export**, puis redémarrez Lightroo
 
 ## Méthode 2 : à la main (si la méthode 1 ne marche pas)
 
-Cette méthode sert aussi si vous avez choisi, dans Lightroom, de stocker les paramètres
+Cette méthode sert aussi si l'application écrit « Lightroom Classic n'a pas été trouvé sur cet
+ordinateur », ou si vous avez choisi, dans Lightroom, de stocker les paramètres
 prédéfinis avec le catalogue.
 
 ### a) Récupérer le fichier
@@ -35,10 +37,10 @@ prédéfinis avec le catalogue.
 
   ![Fenêtre « Enregistrer le fichier du paramètre » de CPAL Diaporama, bouton « Enregistrer le fichier… »](captures/app-enregistrer-parametre.png)
 
-- Ou ouvrez la [page de téléchargement](https://github.com/clubphotoal/cpal-diaporama-app/releases), repérez la version la plus récente (la
+- Ou, sans l'application, ouvrez la [page de téléchargement](https://github.com/clubphotoal/cpal-diaporama-app/releases), repérez la version la plus récente (la
   première en haut de la page) et ouvrez sa section **Assets**. Téléchargez-y
   `CPAL-Diaporama.lrtemplate`, puis renommez-le **CPAL Diaporama.lrtemplate** (avec une
-  espace, sans tirets).
+  espace, sans tiret).
 
 ![Le fichier « CPAL Diaporama.lrtemplate » dans le dossier Téléchargements](captures/lr-fichier-parametre-enregistre.png)
 
