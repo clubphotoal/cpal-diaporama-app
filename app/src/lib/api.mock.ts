@@ -6,7 +6,7 @@
 import type { Api } from "./api";
 import { endPageSvg, photoSvg, svgDataUrl, titlePageSvg } from "./fakeArt";
 import { mockUi } from "./mockUi.svelte";
-import { applyOrder, defaultPresentation, endPageOf, included, limitEndText } from "./logic";
+import { applyOrder, defaultPresentation, endPageOf, included, limitEndText, videoDuration } from "./logic";
 import type {
   AppInfo,
   CreditsSource,
@@ -351,13 +351,13 @@ function startJob(kind: RenderJob, output: string | null): void {
   if (job) throw new Error("Une création est déjà en cours.");
   job = { kind, percent: 0, output };
   const step = kind === "preview" ? 8 : 2;
+  const duration = videoDuration(st.music?.audible_duration_s ?? 0, endPageOf(st.presentation, st.music).shown);
   timer = setInterval(() => {
     if (!job) return;
     job.percent = Math.min(100, job.percent + step);
     const base = { job: job.kind, size_bytes: null, duration_s: null, message: null } as const;
     if (job.percent >= 100) {
       const out = job.output ?? `${VIDEOS_DIR}/apercu-540p.mp4`;
-      const duration = (st.music?.audible_duration_s ?? 0) + 12;
       const done = job.kind;
       stopTimer();
       const sound = st.music ? fakeSoundReport(st.music) : null;
