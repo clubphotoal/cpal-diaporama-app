@@ -507,8 +507,8 @@ jobs:
             (ci-dessus), le script \`ffmpeg-windows-build.sh\` et \`SOURCES-WINDOWS.txt\`.
           NOTES
 
-      # F-17 : non applicable tant que le dépôt est privé sur le plan gratuit (attestations
-      # indisponibles).
+      # F-17 : aucune attestation de provenance n'est produite pour l'instant ; SHA256SUMS permet
+      # seulement de vérifier l'intégrité des fichiers téléchargés.
       - name: Créer la release (brouillon, pré-version)
         run: |
           set -euo pipefail

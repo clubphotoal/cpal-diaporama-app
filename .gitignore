@@ -14,3 +14,6 @@ fixtures/exports/*.lrtemplate
 # Sidecars ffmpeg/ffprobe et licence, produits par la CI (actions ffmpeg-*) ou par
 # tools/link-dev-sidecars.sh : jamais versionnés
 app/src-tauri/binaries/
+
+# Instructions de Claude Code propres à un poste
+CLAUDE.local.md

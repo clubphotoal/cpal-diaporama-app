@@ -209,7 +209,9 @@ pub fn parse<I: IntoIterator<Item = OsString>>(args: I) -> Result<Command, Strin
     if let Some(project) = project {
         if credits.is_some() || title.is_some() || author.is_some() || subtitle.is_some() {
             return Err(
-                "Avec --project, seules les options --preview et le fichier de sortie sont admis."
+                "Avec --project, --credits, --title, --author et --subtitle ne sont pas admises. \
+                 Options admises : --preview, --force, --skip-unreadable, --end-text, \
+                 --no-end-page et --background."
                     .into(),
             );
         }
@@ -410,7 +412,36 @@ mod tests {
             }
         );
         assert!(p(&["--project", "p.json"]).is_err());
-        assert!(p(&["--project", "p.json", "o.mp4", "--title", "x"]).is_err());
+    }
+
+    /// Le message de refus nomme les options refusées et toutes celles qui sont admises.
+    #[test]
+    fn project_refusal_lists_the_accepted_options() {
+        let base = ["--project", "p.json", "o.mp4"];
+        let accepted: [&[&str]; 6] = [
+            &["--preview"],
+            &["--force"],
+            &["--skip-unreadable"],
+            &["--end-text", "Fin"],
+            &["--no-end-page"],
+            &["--background", "black"],
+        ];
+        for refused in [
+            ["--credits", "none"],
+            ["--title", "x"],
+            ["--author", "x"],
+            ["--subtitle", "x"],
+        ] {
+            let message = p(&[&base[..], &refused].concat()).unwrap_err();
+            let (no, yes) = message.split_once("Options admises :").unwrap();
+            assert!(no.contains(refused[0]), "{message}");
+            for option in accepted {
+                assert!(yes.contains(option[0]), "{message}");
+            }
+        }
+        for option in accepted {
+            assert!(p(&[&base[..], option].concat()).is_ok(), "{option:?}");
+        }
     }
 
     #[test]

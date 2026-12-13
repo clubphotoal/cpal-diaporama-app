@@ -498,6 +498,25 @@ describe("création de la vidéo", () => {
     expect(app.render.sound?.status).toBe("Son : niveau du club ✓");
     expect(app.render.sound?.anomalies).toEqual([]);
   });
+
+  it.each([
+    { withEndPage: true, seconds: 331 }, // 5:31 = 10 s + 5:12 + 9 s
+    { withEndPage: false, seconds: 324 }, // 5:24 = 10 s + 5:12 + 2 s
+  ])("durée de la vidéo terminée, page de fin : $withEndPage", async ({ withEndPage, seconds }) => {
+    await openFolder("automne");
+    await chooseMusic("debussy");
+    app.setEndEnabled(withEndPage);
+    await settle(1000);
+    const create = app.create();
+    await settle(1);
+    if (mockUi.dialog?.kind === "save") mockUi.dialog.resolve("Durée");
+    await settle(1);
+    await create;
+    await settle(20000);
+    expect(app.render.state).toBe("done");
+    expect(app.render.duration).toBe(seconds);
+    expect(app.stats.total).toBe(seconds);
+  });
 });
 
 describe("niveau sonore du club (D-40)", () => {
