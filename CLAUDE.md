@@ -1,9 +1,12 @@
 # CPAL Diaporama
 
 Application de création de diaporamas vidéo synchronisés sur une musique, à partir d'un dossier
-de JPEG exportés par Lightroom Classic. Moteur Rust sans interface (`diaporama-core`), CLI puis
-application Tauri (`app/`, phase 3 en cours). Prototype HTML
-de l'interface : `prototype/`. Aucun accès réseau.
+de JPEG exportés par Lightroom Classic. Moteur Rust sans interface (`diaporama-core`), CLI et
+application Tauri (`app/`), avec installateurs macOS et Windows. Version courante : `Cargo.toml`
+(`workspace.package.version`). Prototype HTML de l'interface : `prototype/`. Aucun accès réseau.
+
+Les codes D-xx, V-xx, E-x, F-x, M-x et les mentions « audit », ici et dans le code, renvoient à des
+notes de conception non publiées.
 
 ## Organisation
 
@@ -59,17 +62,16 @@ de l'interface : `prototype/`. Aucun accès réseau.
   - Dépôt d'un dossier sur la fenêtre : filtré en Rust (événement `folder-dropped`, dossiers
     seulement) ; progression du rendu : événement `render-progress`.
 - `fixtures/exports/` : futurs vrais exports LrC (V-13, V-14) ; `.github/workflows/ci.yml` : CI.
-- **Minutes GitHub** (tant que le dépôt est privé ; gratuites une fois public. Plan Free, quota partagé par l'organisation ; Windows ×2,
-  macOS ×10) : la CI de push/PR ne teste que Linux et ignore les changements de documentation ;
+- **CI GitHub** : la CI automatique (push sur main, PR) ne teste que Linux et ignore les changements de documentation ;
   macOS et Windows seulement par lancement manuel (`gh workflow run ci.yml --ref <branche> -f
   systemes=tous`), **une fois**, sur le commit à étiqueter (version déjà changée) ; `-f
   systemes=windows` ou `macos` pour mettre au point un seul système ;
   `release.yml` ne relance pas la CI, il exige cette exécution réussie sur le même commit. Cache
   Rust écrit seulement par main et par un lancement manuel. Avant tout `git push` :
-  `tools/precheck.sh` (gratuit, ~8 min ; `--rapide` sans tests Rust).
+  `tools/precheck.sh` (~8 min ; `--rapide` sans tests Rust).
 - `tools/gen-audio-fixtures.sh` : régénère les MP3 synthétiques de `tests/fixtures/audio/`.
 - `deny.toml`, `LICENSE` (GPL-3.0-only, embarquée en `LICENSE.txt`), `NOTICE.md` : licences et chaîne d'approvisionnement.
-- Packaging (phase 4) : `app/src-tauri/tauri.macos.conf.json` (DMG universel, signature ad hoc `-`,
+- Packaging : `app/src-tauri/tauri.macos.conf.json` (DMG universel, signature ad hoc `-`,
   D-37) et `tauri.windows.conf.json` (NSIS `currentUser`, français) déclarent les sidecars
   `binaries/ffmpeg|ffprobe-<triplet>` (dossier ignoré par git) ; `tauri.conf.json` n'en déclare pas,
   pour que Linux marche sans. `.github/actions/ffmpeg-macos` (compilation, cache, lipo) et
@@ -137,8 +139,6 @@ source (chemins canoniques). Le CLI refuse en plus une sortie qui existe déjà,
   - Contrôle : `tools/verifier-courriels.sh` (hooks, `tools/precheck.sh`, CI `courriels.yml`). Ne
     jamais le contourner (`--no-verify`) ni élargir sa liste sans l'accord de l'utilisateur.
   - Si une adresse est passée : ne pas pousser, corriger le commit, prévenir l'utilisateur.
-- **Ne jamais rattacher l'ancien dépôt** `clubphotoal/cpal-diaporama` (archive privée) à celui-ci :
-  ni remote, ni fusion, ni étiquettes ; son historique contient des adresses personnelles.
 - Pas de nom d'utilisateur réel ni de chemin personnel dans le code, les tests ou les captures
   (exemples fictifs : `marie`, `helene`).
 - **Ne jamais modifier CPAL Video** : source en lecture
@@ -147,7 +147,7 @@ source (chemins canoniques). Le CLI refuse en plus une sortie qui existe déjà,
   `cargo test`, `tools/smoke-test.sh` (avec un ffmpeg minimal compilé en local si besoin),
   `npm run dev` (backend fictif) ou `npm run tauri dev`.
 - **Aucun build ni CI macOS ou Windows sans la confirmation explicite de l'utilisateur**, demandée
-  à chaque fois, avec le coût estimé en minutes-équivalent et ce qui a déjà été vérifié en local ;
+  à chaque fois, avec ce qui a déjà été vérifié en local ;
   un accord vaut pour un seul lancement. Sont concernés : `gh workflow run ci.yml -f
   systemes=windows|macos|tous`, la pose ou le déplacement d'une étiquette `v*` (lance
   `release.yml`), `gh workflow run release.yml`, la relance d'un run contenant des jobs macOS ou
@@ -168,4 +168,3 @@ source (chemins canoniques). Le CLI refuse en plus une sortie qui existe déjà,
   « Scénarios ». Aucune requête réseau ni CDN (polices embarquées par `@fontsource`). Les capacités
   Tauri restent minimales : pas de `fs`, `http`, `shell`, `updater`, `store` ; ouvrir/révéler un
   fichier passe par des commandes Rust, jamais par une permission `opener` côté interface.
-- Modèles : Opus orchestre, Sonnet code, Haiku aiguille ; pas de Fable.

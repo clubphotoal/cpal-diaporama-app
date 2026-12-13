@@ -1,16 +1,16 @@
 name: CI
 
-# Économie de minutes (dépôt privé, plan Free : ~2 000 min-équivalent Linux par mois, partagées
-# par toute l'organisation ; Windows compte double, macOS dix fois) :
-# - push sur main et pull request : Linux seulement, et rien pour un changement de documentation
-#   seule (paths-ignore) ;
+# Systèmes testés :
+# - push sur main et pull request : Linux seulement, pour une réponse rapide : c'est là que tournent
+#   fmt, clippy et les tests de tout le workspace ; macOS et Windows ne rejouent que les tests du
+#   moteur et de l'application. Rien pour un changement de documentation seule (paths-ignore) ;
 # - macOS et Windows : seulement à la main (workflow_dispatch, choix « systemes » : « tous » une
 #   fois avant de poser une étiquette ; « windows » ou « macos » pour mettre au point un seul
-#   système sans payer l'autre). release.yml ne relance pas la CI : il exige une exécution « tous
+#   système sans lancer l'autre). release.yml ne relance pas la CI : il exige une exécution « tous
 #   systèmes » réussie sur le même commit (audit E4) ;
 # - cache Rust : une clé par système, partagée entre main, branches et étiquettes ; écrit seulement
 #   par main et par un lancement manuel, lu par tous.
-# Vérification locale gratuite avant tout envoi : tools/precheck.sh.
+# Vérification locale avant tout envoi : tools/precheck.sh.
 #
 # Actions épinglées par SHA de commit (le commentaire donne la version). Mise à jour : Dependabot
 # (.github/dependabot.yml), ou `gh api repos/<action>/git/ref/tags/<tag>`.
@@ -53,7 +53,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
-      # Premier échec : les autres systèmes s'arrêtent (minutes macOS/Windows épargnées).
+      # Premier échec : les autres systèmes s'arrêtent (inutile de les finir).
       fail-fast: true
       matrix:
         include: >-
@@ -148,7 +148,7 @@ jobs:
         # ffmpeg absent, il s'ignore lui-même (ffmpeg_or_skip) ; le test #[ignore] d'audio.rs
         # (comparaison grossière ffprobe) n'est lancé nulle part.
         if: runner.os != 'Linux'
-        # --no-fail-fast : un lancement payant montre TOUS les échecs du système, pas seulement
+        # --no-fail-fast : un seul lancement montre TOUS les échecs du système, pas seulement
         # ceux du premier binaire de test en échec.
         run: cargo test --locked --no-fail-fast -p diaporama-core -p cpal-diaporama-app
 

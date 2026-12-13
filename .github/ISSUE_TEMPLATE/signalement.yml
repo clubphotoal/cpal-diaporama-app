@@ -1,0 +1,46 @@
+name: Signaler un problème
+description: Quelque chose ne fonctionne pas dans CPAL Diaporama
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Ce signalement est public : tout le monde peut le lire.** N'y mettez :
+
+        - ni photo personnelle (attention aussi aux captures d'écran) ;
+        - ni adresse courriel ;
+        - ni journal de l'application sans l'avoir relu : il peut contenir des noms de dossiers ou de fichiers.
+
+        Pour une faille de sécurité, n'utilisez pas ce formulaire : suivez [SECURITY.md](https://github.com/clubphotoal/cpal-diaporama-app/blob/main/SECURITY.md).
+  - type: input
+    id: systeme
+    attributes:
+      label: Votre système
+      placeholder: "Exemple : macOS 15, puce Apple ; ou Windows 11"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version de l'application
+      description: Elle est affichée par le bouton « i », en haut à droite de la fenêtre.
+      placeholder: "Exemple : 1.1.0-beta.3"
+    validations:
+      required: true
+  - type: textarea
+    id: etapes
+    attributes:
+      label: Étapes
+      description: Ce que vous avez fait, dans l'ordre, puis ce qui s'est passé.
+      placeholder: |
+        1. J'ai choisi un dossier de 40 photos.
+        2. J'ai choisi une musique MP3.
+        3. J'ai cliqué sur…
+    validations:
+      required: true
+  - type: textarea
+    id: message
+    attributes:
+      label: Message affiché
+      description: Recopiez le message exact. S'il n'y en a pas, écrivez « aucun ».
+    validations:
+      required: true
