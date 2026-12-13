@@ -13,7 +13,7 @@ longueur de la musique.
 3. **Sélectionnez toutes les photos** : **Ctrl + A** sur Windows, **Cmd + A** sur Mac.
 4. Menu **Fichier › Exporter avec les paramètres prédéfinis › CPAL Diaporama**.
 
-![Lightroom : la collection « Mont Bélair » (20 photos) ouverte dans le panneau Collections, ses photos dans la grille](captures/lr-collection-selectionnee.png)
+![Lightroom : la collection « Mont Bélair » (20 photos) sélectionnée dans le panneau Collections ; ses photos, floutées, dans la grille](captures/lr-collection-selectionnee.png)
 
 ![Menu Fichier › Exporter avec les paramètres prédéfinis › CPAL Diaporama](captures/lr-menu-parametre-predefini.png)
 
@@ -57,12 +57,16 @@ Vous pouvez laisser Lightroom ouvert pendant la suite.
      Un avertissement peut apparaître (musique saturée, très dynamique…) ; il ne bloque jamais.
      Voir [Le son](le-son.md).
 
+![Carte « Musique » : le morceau choisi, le titre, l'artiste et la case « Ces informations sont correctes » cochée](captures/app-carte-musique.png)
+
 5. **Carte 4, Page titre et page de fin** : cette carte règle l'apparence de la vidéo.
    - **Fond** : **Blanc (texte noir)** ou **Noir (texte blanc)**. Le choix vaut pour toute la
      vidéo (pages, photos, fondus).
+   - **Titres et auteur de Lightroom** reprend ce que vous avez écrit dans Lightroom. Choisissez
+     **Saisir moi-même** pour tout écrire dans l'application.
    - **Page titre** : saisissez le **titre du diaporama** et l'**auteur** (obligatoires), et au
      besoin un **sous-titre** (par exemple « Automne 2026 »). L'auteur n'apparaît que sur la
-     page titre.
+     page titre. Si vos photos ont plusieurs auteurs, choisissez-en un, ou cliquez sur **Confirmer**.
    - **Titre des photos** : **Afficher** ou **Ne pas afficher** le titre sur chaque photo, et
      dans quel coin. Le titre s'écrit en petit, sans fond, dans la marge autour de la photo
      (au-dessus ou au-dessous selon le coin) : il ne touche jamais la photo. Un titre trop long
@@ -70,7 +74,7 @@ Vous pouvez laisser Lightroom ouvert pendant la suite.
    - **Page de fin** : la case **Ajouter une page de fin** est cochée au départ. Écrivez un
      texte (3 lignes au plus) ou cliquez sur une suggestion (« Merci de votre attention »,
      « Fin », « Club photo AL »). Si la musique est renseignée et confirmée, une ligne
-     **« Musique : titre — artiste »** s'ajoute sous un petit filet. Pour ne pas avoir de page
+     **« Musique : titre — artiste »** s'ajoute sous un petit trait. Pour ne pas avoir de page
      de fin, décochez la case : la vidéo se termine alors sur un écran uni de 2 secondes.
    - Dans la colonne de droite, les onglets **Page titre**, **Photo** et **Page de fin** montrent
      le résultat avant de créer la vidéo.
@@ -79,13 +83,13 @@ Vous pouvez laisser Lightroom ouvert pendant la suite.
 
 ![Suite de la carte : case « Ajouter une page de fin », texte, suggestions et crédit musical](captures/app-carte-page-de-fin.png)
 
-![Aperçu de la page de fin sur fond blanc : le texte, un filet, puis « Musique : Clair de lune — Claude Debussy »](captures/app-apercu-page-de-fin.png)
+![Aperçu de la page de fin sur fond blanc : le texte, un trait, puis « Musique : Clair de lune — Claude Debussy »](captures/app-apercu-page-de-fin.png)
 
 ![Le même aperçu avec le fond « Noir (texte blanc) »](captures/app-apercu-fond-noir.png)
 
 ![Aperçu d'une photo sur fond noir, avec son titre en haut à gauche](captures/app-apercu-photo-fond-noir.png)
 
-6. **Carte 5, Vidéo** : cliquez sur **Aperçu 540p** pour voir rapidement le résultat (facultatif),
+6. **Carte 5, Vidéo** : cliquez sur **Aperçu 540p** pour voir rapidement le résultat, en qualité réduite (facultatif),
    puis sur **Créer la vidéo…**. La colonne de droite (« Votre diaporama ») indique ce qu'il
    reste à faire et la durée de la vidéo.
 7. Choisissez **le dossier et le nom** de la vidéo. Enregistrez-la **ailleurs que dans le dossier
@@ -99,9 +103,9 @@ Vous pouvez laisser Lightroom ouvert pendant la suite.
 10. Cliquez sur **Lire** pour la regarder, ou sur **Afficher dans le Finder** (Mac) /
    **Afficher dans l'Explorateur** (Windows) pour la retrouver.
 
-![Carte « Vidéo » : « Votre vidéo est prête » avec les boutons Lire et Afficher](captures/app-carte-video-prete.png)
+![Carte « Vidéo » : « Votre vidéo est prête », la ligne « Son : niveau du club », puis les boutons « Lire » et « Afficher dans le Finder »](captures/app-carte-video-prete.png)
 
-La vidéo est un fichier **MP4 en 1080p**, lisible sur tous les ordinateurs et projecteurs du club.
+La vidéo est un fichier **MP4 en 1080p**, un format que lisent la plupart des ordinateurs.
 Sa durée est celle de la musique, plus **10 secondes** d'ouverture (page titre) et **9 secondes**
 de page de fin (**2 secondes** si vous n'en avez pas).
 
@@ -122,7 +126,7 @@ se sert jamais de la date seule.
   qu'il veuille dire quelque chose (« Pont-de-Québec.jpg » donne « Pont de Québec » ; « 0001.jpg »
   ou « IMG_1234.jpg » ne donnent rien). Avec le paramètre du club, les fichiers sont numérotés :
   cela ne sert donc qu'aux photos exportées autrement.
-- Si une photo n'a ni légende, ni mot-clé, ni lieu, ni nom parlant, l'application l'indique : saisissez le titre
+- Si une photo n'a ni légende, ni mot-clé, ni lieu, ni nom parlant, elle reste sans titre : saisissez-le
   vous-même, ou ajoutez ces informations dans Lightroom puis refaites l'export.
 
 ## Retirer un projet de la liste de l'accueil
@@ -141,9 +145,15 @@ zéro.
 | « 5 sans titre » (carte Photos) | Facultatif. Cliquez sur **Sans titre** pour les voir, et saisissez les titres dans l'application, essayez **Suggérer les titres manquants**, ou ajoutez-les dans Lightroom puis réexportez. |
 | « 3 titres suggérés à vérifier » | Facultatif. Cliquez sur **Titres suggérés** pour les relire, puis sur **Valider** (ou corrigez-les). Ils figurent dans la vidéo tels quels. |
 | « Musique trop courte… » | Choisissez une musique plus longue, ou retirez le nombre de photos indiqué. |
-| « ffmpeg est introuvable » | Réinstallez CPAL Diaporama avec l'installateur du club. |
+| « ffmpeg est introuvable » | Réinstallez CPAL Diaporama. |
 | La vidéo a échoué | Vérifiez l'espace libre sur le disque et réessayez dans un autre dossier. |
 
-Pour toute autre difficulté, écrivez au club en joignant, si possible, le dernier fichier du
-dossier `logs` de CPAL Diaporama :
-**Mac** `~/Library/Application Support/CPAL Diaporama/logs`, **Windows** `%APPDATA%\CPAL Diaporama\logs`.
+Pour toute autre difficulté, écrivez au club et joignez, si possible, le journal de l'application (un
+fichier texte qui note ce qu'elle a fait) :
+
+1. Cliquez sur le bouton **i** (**À propos**) en haut à droite de la fenêtre.
+2. Cliquez sur **Ouvrir les journaux**. Un dossier s'ouvre.
+3. Joignez le fichier le plus récent à votre message.
+
+Le journal peut contenir des noms de dossiers et de fichiers : ne le publiez pas sur Internet sans
+l'avoir relu.

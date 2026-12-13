@@ -1,5 +1,14 @@
 # Contribuer à CPAL Diaporama
 
+Le projet est en français : interface, documentation, commentaires et messages de commit.
+
+- **Un problème ou une idée ?** Ouvrez un [signalement](https://github.com/clubphotoal/cpal-diaporama-app/issues).
+- **Un changement à proposer ?** Ouvrez d'abord un signalement s'il est important, pour en discuter.
+  Ensuite, créez une copie du dépôt (*fork*), faites le changement dans une branche et ouvrez une
+  *pull request* vers `main`.
+
+Les prérequis et les commandes pour compiler sont dans le [README](README.md#pour-les-développeurs).
+
 ## Masquer son adresse courriel (obligatoire)
 
 Chaque commit porte l'adresse de son auteur, visible par tout le monde et impossible à effacer une
@@ -23,8 +32,9 @@ de personne reconnaissable.
 
 ## Avant d'envoyer
 
-`tools/precheck.sh` fait en local tout ce que vérifie la CI sous Linux (`--rapide` : sans les tests
-Rust).
+`tools/precheck.sh` fait en local l'essentiel de ce que vérifie la CI (les contrôles automatiques de
+GitHub) sous Linux : courriels, interface, format, clippy et tests Rust. `--rapide` saute les tests
+Rust. `shellcheck` et `cargo deny` ne sont lancés que s'ils sont installés.
 
 ## Licence des contributions
 

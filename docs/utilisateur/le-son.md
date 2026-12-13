@@ -32,7 +32,8 @@ résultat de la mesure faite sur la vidéo produite :
   saturée, un morceau très dynamique (vidéo un peu moins forte), ou un niveau qui n'a pas pu être
   mesuré (la musique est alors utilisée telle quelle). **La vidéo est toujours livrée** : ces
   messages ne bloquent jamais la création.
-- **« Détails techniques »** (replié) donne les mesures, par exemple
+- **« Détails techniques »** (cliquez pour l'ouvrir) donne les mesures, utiles seulement si vous
+  demandez de l'aide, par exemple
   « Niveau mesuré : −18,1 LUFS · crête : −2,0 dBTP · correction : −6,8 dB ».
 
 Le niveau est aussi inscrit dans le fichier vidéo lui-même, ce qui permet de le contrôler plus tard.
@@ -44,7 +45,7 @@ Par exemple avant une projection :
 1. Cliquez sur le bouton **i** (**À propos**) en haut à droite de la fenêtre.
 2. Dans la section **Niveau sonore**, cliquez sur **Vérifier le son de vidéos…** : une fenêtre
    de sélection s'ouvre.
-3. Choisissez une ou plusieurs vidéos (`.mp4`, `.mov`…), puis validez.
+3. Choisissez une ou plusieurs vidéos (MP4, MOV, M4V, MKV ou AVI), puis validez.
 4. Une phrase s'affiche pour chaque vidéo : « Conforme au niveau du club. », ou les problèmes
    trouvés (marqués ▲). Une vidéo produite avant l'ajout de cette fonction est mesurée
    directement (« Produite avant le contrôle du son… »).

@@ -1,6 +1,6 @@
 # Installer CPAL Diaporama sur Windows
 
-Ce guide s'adresse aux membres du club. Il faut **Windows 10 ou Windows 11** (64 bits).
+Il faut **Windows 10 ou Windows 11** (64 bits).
 **Aucun droit d'administrateur n'est nécessaire** : l'application s'installe dans votre dossier
 personnel.
 
@@ -9,41 +9,42 @@ Temps nécessaire : environ 5 minutes. Vous ne le faites qu'une seule fois.
 ## 1. Télécharger l'installateur
 
 1. Ouvrez la [page de téléchargement de CPAL Diaporama](https://github.com/clubphotoal/cpal-diaporama-app/releases). Repérez la version la
-   plus récente (la première en haut de la page), puis ouvrez sa section **Assets**.
-2. Téléchargez le fichier qui se termine par **`-Windows-x64-setup.exe`**.
-3. Il se range dans votre dossier **Téléchargements**.
+   plus récente (la première en haut de la page).
+2. Sous cette version, ouvrez la section **Assets** : c'est la liste des fichiers à télécharger.
+3. Téléchargez le fichier qui se termine par **`-Windows-x64-setup.exe`**.
+4. Il se range dans votre dossier **Téléchargements**.
 
-![Page des versions sur GitHub : le fichier « CPAL-Diaporama-…-Windows-x64-setup.exe » est entouré en rouge](captures/win-github-versions.png)
+L'image montre une version plus ancienne : le numéro et la présentation de la page peuvent différer.
 
-Selon votre navigateur, il peut demander de confirmer que vous voulez **conserver** ce fichier
-(un `.exe` peu courant). Choisissez **Conserver**.
+![Page d'une version sur GitHub ; dans la section Assets, le fichier « CPAL-Diaporama-0.9.0-beta.4-Windows-x64-setup.exe » est entouré en rouge](captures/win-github-versions.png)
 
-## 2. Lancer l'installateur : l'avertissement SmartScreen
+Votre navigateur peut demander si vous voulez **conserver** ce fichier. Choisissez **Conserver**.
 
-L'installateur du club **n'est pas « signé »** par un certificat commercial : le club n'a pas de
-budget pour cela. Windows affiche donc, au premier lancement, un écran bleu :
-**« Windows a protégé votre ordinateur »**. Ce n'est pas un virus : Windows signale simplement
-qu'il ne connaît pas encore ce fichier.
+## 2. Lancer l'installateur : l'avertissement de Windows
+
+L'installateur **n'est pas « signé »** : le club ne paie pas le certificat qui permettrait à Windows
+de reconnaître son auteur. Windows affiche donc, au premier lancement, un écran bleu :
+**« Windows a protégé votre ordinateur »**. Cela ne veut pas dire qu'un virus a été trouvé : Windows
+signale qu'il ne connaît pas ce fichier. Continuez seulement si vous l'avez téléchargé depuis la page
+indiquée au point 1.
 
 1. Double-cliquez sur le fichier téléchargé.
 2. Sur l'écran bleu, cliquez sur **Informations complémentaires** (le texte en petit, sous le
    message). **Ne cliquez pas sur « Ne pas exécuter ».**
 3. Un bouton **Exécuter quand même** apparaît en bas. Cliquez dessus.
 
-![À gauche, l'écran bleu avec le lien « Informations complémentaires » ; à droite, le même écran après le clic, avec le bouton « Exécuter quand même »](captures/win-smartscreen.png)
+<!-- capture à fournir : win-smartscreen.png -->
 
-Sur l'écran de droite, la ligne « Application » indique le nom du fichier téléchargé
-(`CPAL-Diaporama-…-setup.exe`) ; l'image ci-dessus a été prise avec un autre programme.
-
-Si vous ne voyez pas « Informations complémentaires », cliquez directement sur le texte
-« Windows a protégé votre ordinateur » : le lien est juste en dessous.
+Une fois les informations affichées, la ligne « Application » indique le nom du fichier téléchargé
+(`CPAL-Diaporama-…-setup.exe`).
 
 ## 3. Suivre l'installation
 
-1. L'installateur s'affiche en français. Cliquez sur **Suivant** puis sur **Installer**.
-   Aucune demande de mot de passe administrateur ne doit apparaître.
-2. Si Windows manque de composants d'affichage (WebView2), l'installateur les télécharge
-   tout seul. C'est déjà présent sur presque tous les ordinateurs récents.
+1. L'installateur s'affiche en français. Cliquez sur **Suivant** à chaque page, puis sur
+   **Installer**. Aucune demande de mot de passe administrateur ne doit apparaître.
+2. L'application a besoin de WebView2, un composant d'affichage de Microsoft. Il est déjà présent
+   sur la plupart des ordinateurs. S'il manque, l'installateur le télécharge tout seul : il faut
+   alors une connexion Internet.
 3. Sur la dernière page, laissez cochées **Lancer CPAL Diaporama** et (si vous le souhaitez)
    **Créer un raccourci sur le bureau**, puis cliquez sur **Fermer**. L'application s'ouvre
    (ou cherchez **CPAL Diaporama** dans le menu Démarrer).
@@ -58,8 +59,9 @@ version par-dessus.
 
 - **L'installateur ne se lance pas du tout** : faites un clic droit sur le fichier,
   **Propriétés**, cochez **Débloquer** en bas de l'onglet « Général », puis **OK**.
-- **Un antivirus bloque le fichier** : demandez au club de vérifier l'empreinte du fichier
-  (fichier `SHA256SUMS` de la page des versions).
-- Toujours bloqué ? Écrivez au club en indiquant votre version de Windows.
+- **Un antivirus bloque le fichier** : ne désactivez pas votre antivirus. Écrivez au club, qui pourra
+  vérifier que le fichier est bien celui qu'il a publié.
+- **Toujours bloqué ?** Écrivez au club, ou ouvrez un [signalement public](https://github.com/clubphotoal/cpal-diaporama-app/issues)
+  (compte GitHub requis). Indiquez votre version de Windows.
 
 Suite : [Installer le paramètre d'export dans Lightroom](parametre-lightroom.md).
