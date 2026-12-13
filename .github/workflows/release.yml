@@ -471,16 +471,16 @@ jobs:
           > [!IMPORTANT]
           > **Guide pas à pas, avec captures d'écran : à lire avant d'installer**
           >
-          > 1. [Installer sur Mac](https://github.com/clubphotoal/cpal-diaporama-telechargement/blob/main/guide/installer-mac.md)
-          > 2. [Installer sur Windows](https://github.com/clubphotoal/cpal-diaporama-telechargement/blob/main/guide/installer-windows.md)
-          > 3. [Installer le paramètre d'export Lightroom](https://github.com/clubphotoal/cpal-diaporama-telechargement/blob/main/guide/parametre-lightroom.md)
-          > 4. [Exporter les photos et créer la vidéo](https://github.com/clubphotoal/cpal-diaporama-telechargement/blob/main/guide/exporter-et-creer.md)
+          > 1. [Installer sur Mac](https://github.com/clubphotoal/cpal-diaporama-app/blob/$TAG/docs/utilisateur/installer-mac.md)
+          > 2. [Installer sur Windows](https://github.com/clubphotoal/cpal-diaporama-app/blob/$TAG/docs/utilisateur/installer-windows.md)
+          > 3. [Installer le paramètre d'export Lightroom](https://github.com/clubphotoal/cpal-diaporama-app/blob/$TAG/docs/utilisateur/parametre-lightroom.md)
+          > 4. [Exporter les photos et créer la vidéo](https://github.com/clubphotoal/cpal-diaporama-app/blob/$TAG/docs/utilisateur/exporter-et-creer.md)
 
           ## Installation
 
           Application **non signée** (pas de compte Apple Developer ni de certificat Windows : club
           sans budget). Les systèmes affichent un avertissement la première fois ; voir le guide pas
-          à pas : https://github.com/clubphotoal/cpal-diaporama-telechargement#readme
+          à pas : https://github.com/clubphotoal/cpal-diaporama-app/blob/$TAG/docs/utilisateur/README.md
 
           - **Mac (Apple Silicon et Intel, macOS 11 ou plus)** : \`CPAL-Diaporama-$VERSION-macOS.dmg\`,
             à ouvrir puis glisser dans Applications. Premier lancement : clic droit > Ouvrir, ou

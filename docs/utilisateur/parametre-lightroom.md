@@ -35,8 +35,10 @@ prédéfinis avec le catalogue.
 
   ![Fenêtre « Enregistrer le fichier du paramètre » de CPAL Diaporama, bouton « Enregistrer le fichier… »](captures/app-enregistrer-parametre.png)
 
-- Ou téléchargez `CPAL-Diaporama.lrtemplate` sur la [page de téléchargement](https://github.com/clubphotoal/cpal-diaporama-telechargement/releases/latest), puis renommez-le
-  **CPAL Diaporama.lrtemplate** (avec une espace, sans tirets).
+- Ou ouvrez la [page de téléchargement](https://github.com/clubphotoal/cpal-diaporama-app/releases), repérez la version la plus récente (la
+  première en haut de la page) et ouvrez sa section **Assets**. Téléchargez-y
+  `CPAL-Diaporama.lrtemplate`, puis renommez-le **CPAL Diaporama.lrtemplate** (avec une
+  espace, sans tirets).
 
 ![Le fichier « CPAL Diaporama.lrtemplate » dans le dossier Téléchargements](captures/lr-fichier-parametre-enregistre.png)
 
