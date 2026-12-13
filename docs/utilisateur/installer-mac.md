@@ -7,7 +7,8 @@ Temps nécessaire : environ 5 minutes. Vous ne le faites qu'une seule fois.
 
 ## 1. Télécharger l'application
 
-1. Ouvrez la [page de téléchargement de CPAL Diaporama](https://github.com/clubphotoal/cpal-diaporama-telechargement/releases/latest) (section **Assets**).
+1. Ouvrez la [page de téléchargement de CPAL Diaporama](https://github.com/clubphotoal/cpal-diaporama-app/releases). Repérez la version la
+   plus récente (la première en haut de la page), puis ouvrez sa section **Assets**.
 2. Téléchargez le fichier qui se termine par **`-macOS.dmg`**.
 3. Il se range dans votre dossier **Téléchargements**.
 

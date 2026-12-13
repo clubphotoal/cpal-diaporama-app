@@ -12,6 +12,13 @@ photos, musique, aperçus, rendu, installation du paramètre Lightroom) ; reste 
 une vraie fenêtre (phase 4 : packaging). Le prototype de
 l'interface est dans `prototype/`.
 
+## Télécharger et installer
+
+- **Télécharger** : [page des versions](https://github.com/clubphotoal/cpal-diaporama-app/releases). Choisissez la version la plus récente
+  (la première en haut de la page), puis ouvrez sa section **Assets** : `.dmg` pour Mac,
+  `-setup.exe` pour Windows.
+- **Installer et utiliser** : [guide du membre, pas à pas](docs/utilisateur/README.md).
+
 ## Construire et tester
 
 Prérequis : Rust stable, `ffmpeg` et `ffprobe` (avec libx264) dans le `PATH`.
