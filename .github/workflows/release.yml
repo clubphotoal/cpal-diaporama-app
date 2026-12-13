@@ -47,7 +47,7 @@ jobs:
       contents: read
     steps:
       - name: Récupérer l'historique
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -92,7 +92,7 @@ jobs:
       prerelease: ${{ steps.v.outputs.prerelease }}
     steps:
       - name: Récupérer le code
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Version du workspace, de Tauri, de package.json et de l'étiquette
         id: v
@@ -138,7 +138,7 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
       - name: Récupérer le code
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: ffmpeg (compilation ou cache, sidecars arm64 / x86_64 / universel)
         uses: ./.github/actions/ffmpeg-macos
@@ -257,7 +257,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - name: Récupérer le code
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: ffmpeg + x264 (mingw-w64, cache)
         uses: ./.github/actions/ffmpeg-windows
@@ -308,7 +308,7 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
       - name: Récupérer le code
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: ffmpeg (sidecars compilés par le projet)
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
@@ -421,7 +421,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - name: Récupérer le code
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Artefacts nommés un par un : ffmpeg-windows-sidecars (ffmpeg.exe, ffprobe.exe et leur
       # licence, déjà dans l'installateur) ne doit pas devenir un fichier de la release.
