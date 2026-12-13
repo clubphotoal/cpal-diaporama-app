@@ -1,0 +1,15 @@
+# Guide du membre : CPAL Diaporama
+
+Pour transformer une collection Lightroom Classic en vidéo, dans l'ordre :
+
+1. **Installer l'application** : [sur Mac](installer-mac.md) ou [sur Windows](installer-windows.md).
+   Une seule fois, environ 5 minutes ; explique la confirmation demandée au premier lancement.
+2. [**Installer le paramètre d'export dans Lightroom**](parametre-lightroom.md) : une seule fois,
+   pour que Lightroom exporte les photos comme l'application l'attend.
+3. [**Exporter une collection et créer la vidéo**](exporter-et-creer.md) : le geste complet, de
+   Lightroom à la vidéo terminée, à refaire pour chaque diaporama.
+4. [**Le son**](le-son.md) : le volume est ajusté automatiquement au niveau du club ; les
+   avertissements possibles et la vérification de vidéos déjà produites.
+
+Les captures d'écran sont dans le dossier `captures/` (liste de celles qui restent à fournir :
+`captures/A-FOURNIR.md`).

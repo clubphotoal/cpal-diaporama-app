@@ -1,0 +1,22 @@
+# Mises à jour hebdomadaires (audit M-13). Les actions GitHub sont épinglées par SHA : Dependabot
+# met à jour le SHA et le commentaire de version. Aucune mise à jour automatique n'est fusionnée.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directories:
+      - "/"
+      - "/.github/actions/ffmpeg-macos"
+      - "/.github/actions/ffmpeg-windows"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: cargo
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: npm
+    directory: "/app"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5

@@ -1,0 +1,13 @@
+/* Niveau sonore du club (D-40) : ligne « Son » de l'écran de fin, carte Musique, vérification de
+   vidéos. Jamais la couleur seule : icône et texte (▲ pour un avertissement). */
+.sound-line { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--bg-surface); font-size: 0.9375rem; }
+.sound-ok, .sound-warn { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
+.sound-ok { color: var(--success); }
+.sound-warn { color: var(--warning); }
+.sound-anomalies { margin: 4px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; color: var(--text); }
+.sound-anomalies span { color: var(--warning); }
+.sound-details summary { cursor: pointer; color: var(--text-2); font-size: 0.875rem; }
+.sound-details p { margin: 4px 0 0; color: var(--text-2); font-size: 0.875rem; }
+.sound-music-line { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--text-2); font-size: 0.875rem; }
+.sound-check-results { margin: 8px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 0.9375rem; }
+.sound-check-warn { color: var(--warning); margin-right: 4px; }

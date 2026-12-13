@@ -1,0 +1,16 @@
+/target/
+node_modules/
+app/node_modules/
+app/dist/
+app/src-tauri/gen/
+.DS_Store
+*.part
+
+# Exports Lightroom réels (photos personnelles) : gardés en local, jamais versionnés
+fixtures/exports/*/
+# Paramètre d'export de test : chemin personnel, à versionner seulement une fois corrigé
+fixtures/exports/*.lrtemplate
+
+# Sidecars ffmpeg/ffprobe et licence, produits par la CI (actions ffmpeg-*) ou par
+# tools/link-dev-sidecars.sh : jamais versionnés
+app/src-tauri/binaries/

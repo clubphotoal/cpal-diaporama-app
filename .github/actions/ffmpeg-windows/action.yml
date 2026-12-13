@@ -1,0 +1,31 @@
+name: ffmpeg Windows (compilation croisée)
+description: >
+  Compile (ou restaure du cache) ffmpeg et ffprobe statiques, minimalistes, GPL (libx264, AAC
+  natif) pour Windows x64, en compilation croisée mingw-w64 sur ubuntu-24.04, avec les mêmes
+  sources épinglées et la même configuration que macOS (action ffmpeg-macos). Dépose
+  .ffmpeg-windows/{bin,sources,FFMPEG-LICENSE.txt}. À utiliser sur un runner Linux.
+
+runs:
+  using: composite
+  steps:
+    - name: Restaurer le cache ffmpeg
+      id: cache
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: ${{ github.workspace }}/.ffmpeg-windows
+        # La clé suit les versions (partagées avec macOS) et le script de compilation.
+        key: ffmpeg-windows-v1-${{ hashFiles('.github/actions/ffmpeg-macos/versions.env', '.github/actions/ffmpeg-windows/build.sh') }}
+
+    - name: Outils de compilation (mingw-w64, nasm, pkgconf)
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64 binutils-mingw-w64-x86-64 \
+          nasm pkgconf make xz-utils bzip2
+
+    - name: Compiler ffmpeg et ffprobe
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: bash "${{ github.action_path }}/build.sh" "$GITHUB_WORKSPACE/.ffmpeg-windows"

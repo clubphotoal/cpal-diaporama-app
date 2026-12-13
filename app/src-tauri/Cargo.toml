@@ -1,0 +1,49 @@
+[package]
+name = "cpal-diaporama-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "CPAL Diaporama : application de création de diaporamas vidéo (Tauri 2 + Svelte)"
+
+[lib]
+name = "cpal_diaporama_app"
+path = "src/lib.rs"
+
+[[bin]]
+name = "cpal-diaporama"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["protocol-asset"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+
+diaporama-core = { path = "../../crates/diaporama-core" }
+
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio-util = "0.7"
+dirs = "7"
+# Écritures atomiques (paramètre Lightroom, journal du rendu, verrou d'instance en test).
+tempfile = "3"
+
+# Vignettes et aperçus (JPEG en data-URL) à partir des images RGB du moteur.
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
+base64 = "0.23"
+
+# Journaux : fichier quotidien, 7 fichiers conservés (plan §9.4).
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tracing-appender = "0.2"
+
+[dev-dependencies]
+# Runtime simulé (`tauri::test`) : appeler les commandes par IPC, sans fenêtre.
+tauri = { version = "2", features = ["protocol-asset", "test"] }
+
+[features]
+# Généré automatiquement par `tauri dev` / `tauri build` selon le contexte.
+custom-protocol = ["tauri/custom-protocol"]

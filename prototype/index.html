@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CPAL Diaporama (prototype)</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app">
+    <!-- Bandeau macOS (App Translocation) : rempli par app.js -->
+    <div id="banner-slot"></div>
+
+    <header class="topbar" id="topbar"></header>
+
+    <!-- Accueil : mode d'emploi, état du paramètre d'export, projets récents -->
+    <main class="home" id="home" hidden></main>
+
+    <!-- Écran de travail : cartes-questions + colonne « Votre diaporama » -->
+    <div class="workspace" id="workspace" hidden>
+      <div class="cards-col" id="cards-col">
+        <div class="cards-intro">
+          <h1>Cinq étapes pour votre vidéo</h1>
+          <p class="hint">Répondez dans l'ordre que vous voulez. Rien n'est modifié dans vos fichiers.</p>
+        </div>
+        <ol class="cards" id="cards"></ol>
+      </div>
+      <aside class="side-col" id="side" aria-label="Votre diaporama"></aside>
+    </div>
+  </div>
+
+  <!-- Annonces pour les lecteurs d'écran -->
+  <div class="visually-hidden" id="live" role="status" aria-live="polite"></div>
+  <div class="toast-slot" id="toasts"></div>
+  <div id="modal-root"></div>
+
+  <!-- Panneau de scénarios : n'appartient PAS à l'application -->
+  <aside class="proto" id="proto" aria-label="Scénarios (prototype)"></aside>
+
+  <script src="app.js"></script>
+</body>
+</html>
