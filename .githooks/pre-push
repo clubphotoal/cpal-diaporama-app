@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Contrôle tout l'historique de chaque référence poussée (suppression de branche : rien à voir).
+set -euo pipefail
+
+while read -r _ sha _ _; do
+  case "$sha" in *[!0]*) tools/verifier-courriels.sh "$sha" ;; esac
+done

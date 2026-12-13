@@ -1,0 +1,517 @@
+name: Release
+
+# Déclenché par une étiquette vX.Y.Z ou vX.Y.Z-(alpha|beta|rc).N, ou à la main (workflow_dispatch :
+# construit et teste tout, publie les artefacts du run, mais ne crée AUCUNE release).
+#
+# Chaîne : CI « tous systèmes » déjà verte sur ce commit (vérifiée, non relancée) et contrôle des
+# versions -> (macOS : DMG universel, ffmpeg compilé) et (Windows : NSIS,
+# ffmpeg compilé en croisé sur Linux) en parallèle, chacun avec un test de fumée (rendu réel par diaporama-cli avec le
+# ffmpeg embarqué, sur des données générées) -> release en BROUILLON et PRÉ-VERSION, relue puis
+# publiée à la main. v1 sans signature de code (plan D-37) : ni Apple Developer, ni certificat
+# Windows ; signature « ad hoc » macOS seulement.
+#
+# Actions épinglées par SHA de commit (le commentaire donne la version). Mise à jour : retrouver
+# le SHA du tag voulu avec `gh api repos/<action>/git/ref/tags/<tag>`.
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_INCREMENTAL: 0
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # Aucun installateur sans CI verte (audit E4), sans la relancer (économie de minutes) : exige une
+  # exécution de ci.yml RÉUSSIE, avec les tests Rust sous Linux, macOS ET Windows (lancement
+  # manuel, « systemes » = « tous »), plus vitest/svelte-check, cargo deny, shellcheck et la
+  # configuration de packaging, sur ce commit OU sur un ancêtre dont la différence ne touche que
+  # des fichiers que la CI n'exécute pas (scripts ffmpeg de .github/actions/, release.yml,
+  # documentation) : le code testé est alors identique. Sinon : échec en quelques secondes, sans
+  # rien construire. Marche à suivre : Actions › CI › Run workflow (branche, « tous »), puis
+  # l'étiquette.
+  ci:
+    name: CI verte sur ce code
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Récupérer l'historique
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Chercher une CI « tous systèmes » réussie
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          REQUIRED='["Rust (Linux)","Rust (macOS)","Rust (Windows)","Frontend (Svelte)","cargo deny","shellcheck","Configuration de packaging"]'
+          # Fichiers que la CI n'exécute pas : les changer ne change pas le code testé.
+          UNTESTED='^(\.github/actions/|\.github/workflows/release\.yml$|docs/|prototype/|[^/]*\.md$)'
+          RUNS=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?status=success&event=workflow_dispatch&per_page=50" \
+            --jq '.workflow_runs[] | "\(.id) \(.head_sha)"')
+          while read -r id run_sha; do
+            [ -n "$id" ] || continue
+            git merge-base --is-ancestor "$run_sha" "$SHA" 2>/dev/null || continue
+            CHANGED=$(git diff --name-only "$run_sha" "$SHA" | grep -Ev "$UNTESTED" || true)
+            if [ -n "$CHANGED" ]; then
+              continue
+            fi
+            MISSING=$(gh api "repos/$REPO/actions/runs/$id/jobs?per_page=100" \
+              --jq "[.jobs[] | select(.conclusion == \"success\") | .name] as \$ok | $REQUIRED - \$ok | join(\", \")")
+            if [ -z "$MISSING" ]; then
+              echo "CI complète réussie sur $run_sha : https://github.com/$REPO/actions/runs/$id"
+              [ "$run_sha" = "$SHA" ] || { echo "Changé depuis (non exécuté par la CI) :"; git diff --name-only "$run_sha" "$SHA"; }
+              exit 0
+            fi
+            echo "Exécution $id ($run_sha) réussie mais incomplète (manque : $MISSING)"
+          done <<<"$RUNS"
+          echo "::error::Aucune CI « tous systèmes » réussie sur ce code ($SHA). Lancer Actions › CI › Run workflow avec « systemes » = « tous », puis relancer la release."
+          exit 1
+
+  version:
+    name: Vérifier les versions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Version du workspace, de Tauri, de package.json et de l'étiquette
+        id: v
+        shell: bash
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          CARGO=$(sed -n '/^\[workspace.package\]/,/^\[/{s/^version = "\(.*\)"/\1/p}' Cargo.toml)
+          PKG=$(node -p "require('./app/package.json').version")
+          LOCK=$(node -p "require('./app/package-lock.json').version")
+          # tauri.conf.json n'a normalement pas de champ « version » : Tauri prend alors celle de
+          # Cargo (app/src-tauri/Cargo.toml hérite du workspace). S'il existe, il doit concorder.
+          TAURI=$(node -p "require('./app/src-tauri/tauri.conf.json').version || ''")
+          LOCKED=$(awk '/^name = "cpal-diaporama-app"$/ {getline; gsub(/version = |"/, ""); print; exit}' Cargo.lock)
+          echo "Cargo.toml=$CARGO package.json=$PKG package-lock.json=$LOCK tauri.conf.json=${TAURI:-(absent)} Cargo.lock=$LOCKED"
+          fail=0
+          for pair in "package.json:$PKG" "package-lock.json:$LOCK" "Cargo.lock:$LOCKED"; do
+            [ "${pair#*:}" = "$CARGO" ] || { echo "::error::${pair%%:*} (${pair#*:}) ne correspond pas à Cargo.toml ($CARGO)"; fail=1; }
+          done
+          if [ -n "$TAURI" ] && [ "$TAURI" != "$CARGO" ]; then
+            echo "::error::tauri.conf.json ($TAURI) ne correspond pas à Cargo.toml ($CARGO)"; fail=1
+          fi
+          if [ "$REF_TYPE" = "tag" ] && [ "${REF_NAME#v}" != "$CARGO" ]; then
+            echo "::error::L'étiquette $REF_NAME ne correspond pas à la version $CARGO"; fail=1
+          fi
+          # NSIS et le plist macOS acceptent la forme semver avec préversion (0.9.0-beta.1) ;
+          # VIProductVersion de NSIS devient 0.9.0.0 (Tauri ne garde que le numérique).
+          if ! [[ "$CARGO" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(alpha|beta|rc)\.[0-9]+)?$ ]]; then
+            echo "::error::Version invalide : '$CARGO' (attendu X.Y.Z ou X.Y.Z-(alpha|beta|rc).N)"; fail=1
+          fi
+          [ "$fail" = 0 ] || exit 1
+          echo "version=$CARGO" >> "$GITHUB_OUTPUT"
+          case "$CARGO" in *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT" ;; *) echo "prerelease=false" >> "$GITHUB_OUTPUT" ;; esac
+
+  macos:
+    name: macOS (DMG universel)
+    needs: [ci, version]
+    runs-on: macos-15   # arm64 ; la partie x86_64 est compilée en croisé
+    timeout-minutes: 120
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: ffmpeg (compilation ou cache, sidecars arm64 / x86_64 / universel)
+        uses: ./.github/actions/ffmpeg-macos
+
+      - name: Installer Rust 1.100.1 (arm64 et x86_64)
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable (version figée par `toolchain`)
+        with:
+          toolchain: 1.100.1
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: release-macos
+          # Une étiquette lit le cache de main mais ne l'écrit pas (il lui resterait réservé).
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Installer Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Test de fumée (arm64), rendu réel avec le ffmpeg embarqué
+        run: |
+          set -euo pipefail
+          cargo build --locked --release -p diaporama-cli --bins --examples
+          tools/smoke-test.sh aarch64-apple-darwin
+
+      - name: Contrôle du ffmpeg x86_64 (Rosetta, si disponible)
+        # Bloquant (audit M-14) : si Rosetta est présent, un échec d'exécution fait échouer la
+        # release. Sans Rosetta : avertissement seulement (la tranche n'est alors pas exécutée).
+        run: |
+          set -euo pipefail
+          FF=app/src-tauri/binaries/ffmpeg-x86_64-apple-darwin
+          if arch -x86_64 /usr/bin/true 2>/dev/null; then
+            arch -x86_64 "$FF" -hide_banner -version | head -n 1
+            arch -x86_64 "$FF" -hide_banner -encoders | grep libx264 >/dev/null
+          else
+            echo "::warning::Rosetta indisponible : ffmpeg x86_64 non exécuté (seulement construit)"
+          fi
+
+      - name: npm ci
+        working-directory: app
+        run: npm ci
+
+      - name: tauri build (DMG universel, signature ad hoc)
+        working-directory: app
+        run: npx tauri build --target universal-apple-darwin -- --locked
+
+      - name: Contrôler le DMG
+        run: |
+          set -euo pipefail
+          DMG=$(find target/universal-apple-darwin/release/bundle/dmg -name '*.dmg' | head -n1)
+          [ -n "$DMG" ] || { echo "::error::Aucun .dmg produit"; exit 1; }
+          mkdir -p dist
+          cp "$DMG" "dist/CPAL-Diaporama-$VERSION-macOS.dmg"
+          MNT="$RUNNER_TEMP/dmg"
+          mkdir -p "$MNT"
+          hdiutil attach "$DMG" -mountpoint "$MNT" -nobrowse -readonly
+          trap 'hdiutil detach "$MNT" -force || true' EXIT
+          APP="$MNT/CPAL Diaporama.app"
+          M="$APP/Contents/MacOS"
+          ls -l "$MNT" "$M" "$APP/Contents/Resources"
+          for f in cpal-diaporama ffmpeg ffprobe; do
+            [ -x "$M/$f" ] || { echo "::error::$f absent de Contents/MacOS"; exit 1; }
+            echo "$f : $(lipo -archs "$M/$f")"
+            lipo -archs "$M/$f" | grep -w arm64 >/dev/null
+            lipo -archs "$M/$f" | grep -w x86_64 >/dev/null
+          done
+          [ -L "$MNT/Applications" ] || { echo "::error::lien Applications absent du DMG"; exit 1; }
+          [ -f "$APP/Contents/Resources/FFMPEG-LICENSE.txt" ] && [ -f "$APP/Contents/Resources/NOTICE.md" ] && [ -f "$APP/Contents/Resources/LICENSE.txt" ]
+          echo "Version : $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")"
+          [ "$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$APP/Contents/Info.plist")" = "11.0" ]
+          codesign --verify --deep --strict "$APP"
+          codesign -dv "$APP" 2>&1 | grep -i 'signature=adhoc'
+          # Le sidecar embarqué fonctionne tel qu'installé.
+          "$M/ffmpeg" -hide_banner -version | head -n 1
+          "$M/ffmpeg" -hide_banner -encoders | grep libx264 >/dev/null
+
+      - name: L'application démarre (15 s)
+        continue-on-error: true   # session graphique du runner : informatif, non bloquant
+        run: |
+          set -euo pipefail
+          MNT="$RUNNER_TEMP/dmg2"
+          mkdir -p "$MNT"
+          hdiutil attach dist/*.dmg -mountpoint "$MNT" -nobrowse -readonly
+          trap 'hdiutil detach "$MNT" -force || true' EXIT
+          "$MNT/CPAL Diaporama.app/Contents/MacOS/cpal-diaporama" &
+          PID=$!
+          sleep 15
+          kill -0 "$PID" && echo "Application toujours ouverte après 15 s"
+          kill "$PID" || true
+
+      - name: Publier les artefacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: macos-dmg
+          path: dist/*.dmg
+          if-no-files-found: error
+
+      - name: Publier les sources ffmpeg/x264
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ffmpeg-sources-macos
+          path: ffmpeg-sources/*
+          if-no-files-found: error
+
+  # ffmpeg/ffprobe Windows : compilés par le projet (mingw-w64, ffmpeg + x264 seulement), mêmes
+  # sources épinglées que macOS (M-15). Le job windows récupère l'artefact.
+  ffmpeg-windows:
+    name: ffmpeg Windows (compilation croisée)
+    needs: ci
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: ffmpeg + x264 (mingw-w64, cache)
+        uses: ./.github/actions/ffmpeg-windows
+
+      - name: Rassembler sidecars et sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          . .github/actions/ffmpeg-macos/versions.env
+          mkdir -p sidecars ffmpeg-sources
+          cp .ffmpeg-windows/bin/* .ffmpeg-windows/FFMPEG-LICENSE.txt sidecars/
+          cp .ffmpeg-windows/sources/ffmpeg-windows-build.sh ffmpeg-sources/
+          cat > ffmpeg-sources/SOURCES-WINDOWS.txt <<TXT
+          ffmpeg et ffprobe pour Windows : compilés par CPAL Diaporama (compilation croisée
+          mingw-w64 sous Ubuntu), avec ffmpeg et x264 seulement, GPL version 2 ou ultérieure.
+          Sources exactes (les mêmes archives que pour macOS, jointes à cette version) :
+            - ffmpeg-$FFMPEG_VERSION.tar.xz
+            - x264-$X264_COMMIT.tar.bz2
+          Compilation : ffmpeg-windows-build.sh, avec les versions et sommes SHA-256 de
+          ffmpeg-macos-versions.env (VERSIONS_ENV=ffmpeg-macos-versions.env ffmpeg-windows-build.sh <sortie>).
+          Le runtime mingw-w64 (CRT, winpthreads) et libgcc sont liés statiquement : mingw-w64
+          (https://www.mingw-w64.org/, licences permissives) et GCC (GPL avec exception
+          d'édition de liens), paquets Ubuntu 24.04 gcc-mingw-w64-x86-64.
+          Licences : FFMPEG-LICENSE.txt, installé avec l'application.
+          TXT
+          ls -l sidecars ffmpeg-sources
+
+      - name: Publier les sidecars
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ffmpeg-windows-sidecars
+          path: sidecars/*
+          if-no-files-found: error
+
+      - name: Publier les sources (script de compilation)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ffmpeg-sources-windows
+          path: ffmpeg-sources/*
+          if-no-files-found: error
+
+  windows:
+    name: Windows (NSIS)
+    needs: [ci, version, ffmpeg-windows]
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: ffmpeg (sidecars compilés par le projet)
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ffmpeg-windows-sidecars
+          path: app/src-tauri/binaries
+
+      - name: Contrôle des sidecars (libx264 seul, pas de nonfree)
+        shell: bash
+        run: |
+          set -euo pipefail
+          B=app/src-tauri/binaries
+          ls -l "$B"
+          for t in ffmpeg ffprobe; do test -f "$B/$t-x86_64-pc-windows-msvc.exe"; done
+          test -f "$B/FFMPEG-LICENSE.txt"
+          FF="$B/ffmpeg-x86_64-pc-windows-msvc.exe"
+          "$FF" -hide_banner -version | head -n 1
+          "$FF" -hide_banner -encoders | grep libx264 >/dev/null
+          CONF=$("$FF" -hide_banner -buildconf | tr -d '\r')
+          if echo "$CONF" | grep -q 'nonfree'; then echo "::error::ffmpeg nonfree"; exit 1; fi
+          LIBS=$(echo "$CONF" | grep -oE -- '--enable-lib[a-z0-9_-]+' | sort -u | tr '\n' ' ')
+          echo "bibliothèques activées : $LIBS"
+          [ "$LIBS" = "--enable-libx264 " ] || { echo "::error::bibliothèques inattendues : $LIBS"; exit 1; }
+
+      - name: Installer Rust 1.100.1
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable (version figée par `toolchain`)
+        with:
+          toolchain: 1.100.1
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: release-windows
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Installer Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Test de fumée, rendu réel avec le ffmpeg embarqué
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo build --locked --release -p diaporama-cli --bins --examples
+          tools/smoke-test.sh x86_64-pc-windows-msvc
+
+      - name: npm ci
+        working-directory: app
+        run: npm ci
+
+      - name: tauri build (NSIS)
+        working-directory: app
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx tauri build -- --locked
+          SRC=$(find ../target/release/bundle/nsis -iname '*-setup.exe' | head -n1)
+          [ -n "$SRC" ] || { echo "::error::Aucun setup.exe produit"; exit 1; }
+          mkdir -p ../dist
+          cp "$SRC" "../dist/CPAL-Diaporama-$VERSION-Windows-x64-setup.exe"
+
+      - name: Installer silencieusement (sans droits d'administrateur) et contrôler
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = (Resolve-Path "dist/CPAL-Diaporama-$env:VERSION-Windows-x64-setup.exe").Path
+          $dir = Join-Path $env:RUNNER_TEMP 'cpal-install'
+          # /D= doit être le dernier argument, sans guillemets. Mode currentUser : aucune élévation.
+          $p = Start-Process $setup -ArgumentList '/S', "/D=$dir" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "installation : code $($p.ExitCode)" }
+          Get-ChildItem $dir | Format-Table Name, Length
+          foreach ($f in 'cpal-diaporama.exe', 'ffmpeg.exe', 'ffprobe.exe', 'FFMPEG-LICENSE.txt', 'NOTICE.md', 'LICENSE.txt') {
+            if (-not (Test-Path (Join-Path $dir $f))) { throw "absent de l'installation : $f" }
+          }
+          & (Join-Path $dir 'ffmpeg.exe') -hide_banner -version | Select-Object -First 1
+          $enc = & (Join-Path $dir 'ffmpeg.exe') -hide_banner -encoders
+          if (-not ($enc | Select-String 'libx264')) { throw 'libx264 absent du ffmpeg installé' }
+          # L'application démarre.
+          $app = Start-Process (Join-Path $dir 'cpal-diaporama.exe') -PassThru
+          Start-Sleep -Seconds 15
+          if ($app.HasExited) { throw "cpal-diaporama.exe s'est arrêté (code $($app.ExitCode))" }
+          Stop-Process -Id $app.Id -Force
+          # Désinstallation propre.
+          $u = Start-Process (Join-Path $dir 'uninstall.exe') -ArgumentList '/S' -Wait -PassThru
+          Write-Host "désinstallation : code $($u.ExitCode)"
+
+      - name: Publier les artefacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: windows-setup
+          path: dist/*-setup.exe
+          if-no-files-found: error
+
+  publish:
+    name: Release en brouillon
+    needs: [version, macos, windows, ffmpeg-windows]
+    # Seulement sur étiquette : un essai workflow_dispatch ne publie jamais.
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      PRERELEASE: ${{ needs.version.outputs.prerelease }}
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      # Artefacts nommés un par un : ffmpeg-windows-sidecars (ffmpeg.exe, ffprobe.exe et leur
+      # licence, déjà dans l'installateur) ne doit pas devenir un fichier de la release.
+      - name: Télécharger le DMG
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: macos-dmg
+          path: dist
+
+      - name: Télécharger l'installateur Windows
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: windows-setup
+          path: dist
+
+      - name: Télécharger les sources ffmpeg/x264 (GPL)
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: ffmpeg-sources-*
+          path: dist
+          merge-multiple: true
+
+      - name: Rassembler, sommer, rédiger les notes
+        run: |
+          set -euo pipefail
+          # GitHub remplace les espaces des noms d'actifs par des points : noms sans espace.
+          cp "lightroom/CPAL Diaporama.lrtemplate" dist/CPAL-Diaporama.lrtemplate
+          cp NOTICE.md dist/NOTICE.md
+          ls -l dist
+          test -f "dist/CPAL-Diaporama-$VERSION-macOS.dmg"
+          test -f "dist/CPAL-Diaporama-$VERSION-Windows-x64-setup.exe"
+          # Liste blanche : tout autre fichier fait échouer la publication (rien d'inattendu,
+          # comme un binaire ffmpeg isolé, ne doit devenir un fichier de la release).
+          unexpected=0
+          for f in dist/*; do
+            case "${f#dist/}" in
+              "CPAL-Diaporama-$VERSION-macOS.dmg" | "CPAL-Diaporama-$VERSION-Windows-x64-setup.exe" | \
+              CPAL-Diaporama.lrtemplate | NOTICE.md | \
+              ffmpeg-*.tar.xz | x264-*.tar.bz2 | ffmpeg-macos-build.sh | ffmpeg-macos-versions.env | \
+              ffmpeg-windows-build.sh | SOURCES-WINDOWS.txt) ;;
+              *) echo "::error::fichier inattendu dans la release : ${f#dist/}"; unexpected=1 ;;
+            esac
+          done
+          [ "$unexpected" = 0 ]
+          (cd dist && sha256sum -- * > ../SHA256SUMS && mv ../SHA256SUMS . && cat SHA256SUMS)
+          cat > notes.md <<NOTES
+          > [!IMPORTANT]
+          > **Guide pas à pas, avec captures d'écran : à lire avant d'installer**
+          >
+          > 1. [Installer sur Mac](https://github.com/clubphotoal/cpal-diaporama-telechargement/blob/main/guide/installer-mac.md)
+          > 2. [Installer sur Windows](https://github.com/clubphotoal/cpal-diaporama-telechargement/blob/main/guide/installer-windows.md)
+          > 3. [Installer le paramètre d'export Lightroom](https://github.com/clubphotoal/cpal-diaporama-telechargement/blob/main/guide/parametre-lightroom.md)
+          > 4. [Exporter les photos et créer la vidéo](https://github.com/clubphotoal/cpal-diaporama-telechargement/blob/main/guide/exporter-et-creer.md)
+
+          ## Installation
+
+          Application **non signée** (pas de compte Apple Developer ni de certificat Windows : club
+          sans budget). Les systèmes affichent un avertissement la première fois ; voir le guide pas
+          à pas : https://github.com/clubphotoal/cpal-diaporama-telechargement#readme
+
+          - **Mac (Apple Silicon et Intel, macOS 11 ou plus)** : \`CPAL-Diaporama-$VERSION-macOS.dmg\`,
+            à ouvrir puis glisser dans Applications. Premier lancement : clic droit > Ouvrir, ou
+            Réglages Système > Confidentialité et sécurité > « Ouvrir quand même ».
+          - **Windows 10 / 11 (64 bits)** : \`CPAL-Diaporama-$VERSION-Windows-x64-setup.exe\`,
+            sans droits d'administrateur. SmartScreen : « Informations complémentaires » puis
+            « Exécuter quand même ».
+          - **Lightroom Classic** : \`CPAL-Diaporama.lrtemplate\` (paramètre d'export prédéfini).
+            L'application sait aussi l'installer elle-même ; renommer ce fichier
+            \`CPAL Diaporama.lrtemplate\` pour une copie manuelle.
+          - Vérification : \`SHA256SUMS\` (empreintes SHA-256 de tous les fichiers).
+
+          ## Licences et sources (GPL)
+
+          CPAL Diaporama est un logiciel libre sous **GPL-3.0** (\`LICENSE.txt\`, installé avec
+          l'application) ; son code source est celui de l'étiquette \`$TAG\` de ce dépôt.
+
+          L'application embarque ffmpeg et ffprobe, des programmes séparés sous GPL, non modifiés
+          (voir \`NOTICE.md\`). Leurs **sources exactes** sont jointes à cette version :
+
+          - macOS : \`ffmpeg-*.tar.xz\`, \`x264-*.tar.bz2\` et le script \`ffmpeg-macos-build.sh\`
+            (compilation reproductible, versions épinglées dans \`ffmpeg-macos-versions.env\`, partagées avec Windows) ;
+          - Windows : compilé par le projet avec les **mêmes** archives ffmpeg et x264 que macOS
+            (ci-dessus), le script \`ffmpeg-windows-build.sh\` et \`SOURCES-WINDOWS.txt\`.
+          NOTES
+
+      # F-17 : non applicable tant que le dépôt est privé sur le plan gratuit (attestations
+      # indisponibles).
+      - name: Créer la release (brouillon, pré-version)
+        run: |
+          set -euo pipefail
+          FLAGS=(--draft --title "CPAL Diaporama $VERSION" --notes-file notes.md)
+          if [ "$PRERELEASE" = "true" ]; then FLAGS+=(--prerelease); fi
+          gh release create "$TAG" "${FLAGS[@]}" dist/*

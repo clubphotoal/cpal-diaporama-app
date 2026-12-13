@@ -1,0 +1,21 @@
+[package]
+name = "diaporama-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Outil en ligne de commande de CPAL Diaporama : dossier d'export Lightroom + musique -> MP4"
+
+[[bin]]
+name = "diaporama-cli"
+path = "src/main.rs"
+
+[dependencies]
+ctrlc = "3"
+diaporama-core = { path = "../diaporama-core" }
+tokio-util = "0.7"
+
+[dev-dependencies]
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+tempfile = "3"

@@ -1,0 +1,51 @@
+name: ffmpeg macOS (sidecar)
+description: >
+  Compile (ou restaure du cache) ffmpeg et ffprobe statiques, minimalistes, GPL (libx264, AAC
+  natif), en arm64, x86_64 et universel (lipo). Les place dans app/src-tauri/binaries/ (sidecars
+  Tauri) et dépose les sources exactes dans ffmpeg-sources/ (à joindre à la release : GPL).
+  Versions épinglées dans versions.env ; sans --enable-nonfree ; ffmpeg reste un processus
+  séparé, jamais lié à l'application.
+
+runs:
+  using: composite
+  steps:
+    - name: Restaurer le cache ffmpeg
+      id: cache
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: ${{ github.workspace }}/.ffmpeg-macos
+        # La clé suit versions.env (ffmpeg, x264, cible macOS) et le script de compilation.
+        key: ffmpeg-macos-v1-${{ runner.arch }}-${{ hashFiles('.github/actions/ffmpeg-macos/versions.env', '.github/actions/ffmpeg-macos/build.sh') }}
+
+    - name: Outils de compilation (nasm, pkgconf)
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        HOMEBREW_NO_AUTO_UPDATE: '1'
+        HOMEBREW_NO_INSTALL_CLEANUP: '1'
+      run: |
+        set -euo pipefail
+        brew install nasm pkgconf
+
+    - name: Compiler ffmpeg et ffprobe
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: bash "${{ github.action_path }}/build.sh" "$GITHUB_WORKSPACE/.ffmpeg-macos"
+
+    - name: Installer les sidecars et préparer les sources
+      shell: bash
+      run: |
+        set -euo pipefail
+        SRC="$GITHUB_WORKSPACE/.ffmpeg-macos"
+        mkdir -p app/src-tauri/binaries ffmpeg-sources
+        cp "$SRC"/bin/* app/src-tauri/binaries/
+        cp "$SRC/FFMPEG-LICENSE.txt" app/src-tauri/binaries/
+        cp "$SRC"/sources/* ffmpeg-sources/
+        for f in app/src-tauri/binaries/ffmpeg-* app/src-tauri/binaries/ffprobe-*; do
+          chmod +x "$f"
+          echo "$f : $(lipo -archs "$f")"
+        done
+        # Contrôle sur l'hôte (arm64) : ffmpeg tourne et encode en libx264.
+        FF=app/src-tauri/binaries/ffmpeg-aarch64-apple-darwin
+        "$FF" -hide_banner -version | head -n 1
+        "$FF" -hide_banner -encoders | grep libx264 >/dev/null

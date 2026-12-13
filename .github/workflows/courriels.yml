@@ -1,0 +1,28 @@
+name: Courriels
+
+# Aucune adresse courriel personnelle dans l'historique ni dans les fichiers (CONTRIBUTING.md).
+# Séparé de ci.yml pour tourner aussi sur les changements de documentation seule. Dernier filet :
+# à ce stade l'adresse est déjà poussée ; les hooks et le réglage GitHub l'arrêtent avant.
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  courriels:
+    name: Aucune adresse personnelle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Récupérer tout l'historique
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          # PR : les vrais commits, pas la fusion d'essai créée par GitHub.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Contrôle
+        run: tools/verifier-courriels.sh

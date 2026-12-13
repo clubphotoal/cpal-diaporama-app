@@ -1,0 +1,245 @@
+name: CI
+
+# Économie de minutes (dépôt privé, plan Free : ~2 000 min-équivalent Linux par mois, partagées
+# par toute l'organisation ; Windows compte double, macOS dix fois) :
+# - push sur main et pull request : Linux seulement, et rien pour un changement de documentation
+#   seule (paths-ignore) ;
+# - macOS et Windows : seulement à la main (workflow_dispatch, choix « systemes » : « tous » une
+#   fois avant de poser une étiquette ; « windows » ou « macos » pour mettre au point un seul
+#   système sans payer l'autre). release.yml ne relance pas la CI : il exige une exécution « tous
+#   systèmes » réussie sur le même commit (audit E4) ;
+# - cache Rust : une clé par système, partagée entre main, branches et étiquettes ; écrit seulement
+#   par main et par un lancement manuel, lu par tous.
+# Vérification locale gratuite avant tout envoi : tools/precheck.sh.
+#
+# Actions épinglées par SHA de commit (le commentaire donne la version). Mise à jour : Dependabot
+# (.github/dependabot.yml), ou `gh api repos/<action>/git/ref/tags/<tag>`.
+# La chaîne Rust est figée par rust-toolchain.toml (même version dans l'étape « Installer Rust »).
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - 'prototype/**'
+      - '**/*.md'
+  pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - 'prototype/**'
+      - '**/*.md'
+  workflow_dispatch:
+    inputs:
+      systemes:
+        description: "Systèmes testés en plus de Linux (macOS coûte x10, Windows x2) ; « tous » une fois avant une release"
+        type: choice
+        options: [linux, windows, macos, tous]
+        default: linux
+
+permissions:
+  contents: read
+
+env:
+  # Pas de compilation incrémentale en CI : inutile sur un runner neuf.
+  CARGO_INCREMENTAL: 0
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    name: Rust (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      # Premier échec : les autres systèmes s'arrêtent (minutes macOS/Windows épargnées).
+      fail-fast: true
+      matrix:
+        include: >-
+          ${{ fromJSON(
+            inputs.systemes == 'tous' && '[{"name":"Linux","os":"ubuntu-24.04"},{"name":"macOS","os":"macos-15"},{"name":"Windows","os":"windows-2025"}]'
+            || inputs.systemes == 'windows' && '[{"name":"Linux","os":"ubuntu-24.04"},{"name":"Windows","os":"windows-2025"}]'
+            || inputs.systemes == 'macos' && '[{"name":"Linux","os":"ubuntu-24.04"},{"name":"macOS","os":"macos-15"}]'
+            || '[{"name":"Linux","os":"ubuntu-24.04"}]') }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Dépendances système (Linux)
+        if: runner.os == 'Linux'
+        # ffmpeg : les tests de rendu et le CLI le lancent (processus séparé). Les paquets
+        # WebKitGTK sont requis pour compiler l'application Tauri (app/src-tauri).
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg libwebkit2gtk-4.1-dev libsoup-3.0-dev \
+            libjavascriptcoregtk-4.1-dev librsvg2-dev libssl-dev
+
+      - name: ffmpeg (macOS)
+        if: runner.os == 'macOS'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+          HOMEBREW_NO_INSTALL_CLEANUP: '1'
+        run: brew install ffmpeg
+
+      - name: ffmpeg (Windows)
+        if: runner.os == 'Windows'
+        # chocolatey met dans le PATH un lanceur (« shim ») qui pointe vers ..\lib\ffmpeg\… :
+        # copié comme sidecar (tools/link-dev-sidecars.sh, puis tauri-build dans target\debug), il
+        # ne trouve plus rien. On place donc le vrai dossier bin d'ffmpeg en tête du PATH.
+        run: |
+          choco install ffmpeg --no-progress -y
+          BIN="$(cygpath -u "$ChocolateyInstall")/lib/ffmpeg/tools/ffmpeg/bin"
+          "$BIN/ffmpeg.exe" -hide_banner -version | head -n 1
+          cygpath -w "$BIN" >> "$GITHUB_PATH"
+
+      - name: Installer Rust (version figée, cf. rust-toolchain.toml)
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: 1.100.1
+          components: clippy, rustfmt
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          # Même clé sur main, branches et étiquettes (le nom du job n'y entre plus).
+          shared-key: test-${{ runner.os }}
+          # Écrit par main et par un lancement manuel ; une étiquette ou une PR ne fait que lire.
+          save-if: ${{ github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' }}
+          cache-on-failure: true
+
+      - name: Installer Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Construire le frontend
+        # `tauri::generate_context!` exige que app/dist existe à la compilation de app/src-tauri.
+        working-directory: app
+        run: |
+          npm ci
+          npm run build
+
+      - name: Sidecars ffmpeg factices pour tauri-build (macOS, Windows)
+        # tauri.macos.conf.json / tauri.windows.conf.json déclarent externalBin : tauri-build
+        # exige binaries/ffmpeg-<triplet>. On y copie le ffmpeg du PATH (inutile sous Linux).
+        if: runner.os != 'Linux'
+        run: tools/link-dev-sidecars.sh
+
+      - name: cargo fmt --check
+        if: runner.os == 'Linux'
+        run: cargo fmt --all -- --check
+
+      - name: cargo clippy
+        if: runner.os == 'Linux'
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+
+      - name: cargo test (Linux, tout le workspace)
+        if: runner.os == 'Linux'
+        run: cargo test --locked --workspace
+
+      - name: "cargo test (macOS, Windows : code propre à l'OS)"
+        # Les tests qui exigent ffmpeg l'utilisent (installé ci-dessus). Si un test détecte
+        # ffmpeg absent, il s'ignore lui-même (ffmpeg_or_skip) ; le test #[ignore] d'audio.rs
+        # (comparaison grossière ffprobe) n'est lancé nulle part.
+        if: runner.os != 'Linux'
+        # --no-fail-fast : un lancement payant montre TOUS les échecs du système, pas seulement
+        # ceux du premier binaire de test en échec.
+        run: cargo test --locked --no-fail-fast -p diaporama-core -p cpal-diaporama-app
+
+  frontend:
+    name: Frontend (Svelte)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Installer Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: npm ci
+        working-directory: app
+        run: npm ci
+
+      - name: Vérification des types (svelte-check, tsc)
+        working-directory: app
+        run: npm run check
+
+      - name: Tests (vitest)
+        working-directory: app
+        run: npm test
+
+      - name: Build
+        working-directory: app
+        run: npm run build
+
+  cargo-deny:
+    name: cargo deny
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Licences, avis de sécurité, sources
+        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+        with:
+          arguments: --locked
+
+  shellcheck:
+    name: shellcheck
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: shellcheck (tools/ et scripts de .github/)
+        # shellcheck est préinstallé sur les runners GitHub ; -x suit les `source` (versions.env).
+        run: shellcheck -x -P SCRIPTDIR tools/*.sh .githooks/* .github/actions/*/*.sh
+
+  packaging-config:
+    name: Configuration de packaging
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Configs Tauri par OS (JSON valide, sidecars, cible, installateur)
+        run: |
+          node -e '
+            const fs = require("fs");
+            const dir = "app/src-tauri/";
+            const read = (f) => JSON.parse(fs.readFileSync(dir + f, "utf8"));
+            const base = read("tauri.conf.json");
+            const mac = read("tauri.macos.conf.json");
+            const win = read("tauri.windows.conf.json");
+            const fail = (m) => { console.error("::error::" + m); process.exit(1); };
+            // Linux (CI, dev) : aucun sidecar exigé par tauri.conf.json.
+            if (base.bundle.externalBin) fail("tauri.conf.json ne doit pas déclarer externalBin (Linux sans sidecar)");
+            for (const [name, c] of [["macOS", mac], ["Windows", win]]) {
+              const bins = (c.bundle.externalBin || []).join(",");
+              if (bins !== "binaries/ffmpeg,binaries/ffprobe") fail(name + " : externalBin inattendu : " + bins);
+              if (!c.bundle.resources["binaries/FFMPEG-LICENSE.txt"]) fail(name + " : licence ffmpeg non embarquée");
+              if (!fs.existsSync(dir + Object.keys(c.bundle.resources).find((k) => k.endsWith("NOTICE.md")))) fail(name + " : NOTICE.md introuvable");
+              if (c.bundle.resources["../../LICENSE"] !== "LICENSE.txt") fail(name + " : licence GPL-3.0 non embarquée");
+            }
+            if (!mac.bundle.targets.includes("dmg")) fail("macOS : cible dmg absente");
+            if (mac.bundle.macOS.minimumSystemVersion !== "11.0") fail("macOS : minimumSystemVersion");
+            if (mac.bundle.macOS.signingIdentity !== "-") fail("macOS : signature ad hoc attendue (D-37)");
+            if (win.bundle.targets.join() !== "nsis") fail("Windows : cible nsis attendue");
+            if (win.bundle.windows.nsis.installMode !== "currentUser") fail("Windows : installMode currentUser attendu");
+            console.log("Configs Tauri macOS/Windows valides.");
+          '
+

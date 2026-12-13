@@ -1,0 +1,14 @@
+{
+  "cbr_44100_mono_xing.mp3": {"sample_rate": 44100, "channels": 1, "duration_s": 5.000, "samples": 220500, "mode": "cbr", "xing": true},
+  "cbr_44100_mono_noxing.mp3": {"sample_rate": 44100, "channels": 1, "duration_s": 5.000, "samples": 220500, "mode": "cbr", "xing": false},
+  "cbr_48000_stereo_xing.mp3": {"sample_rate": 48000, "channels": 2, "duration_s": 3.000, "samples": 144000, "mode": "cbr", "xing": true},
+  "vbr_44100_stereo_xing.mp3": {"sample_rate": 44100, "channels": 2, "duration_s": 4.000, "samples": 176400, "mode": "vbr", "xing": true},
+  "vbr_44100_stereo_noxing.mp3": {"sample_rate": 44100, "channels": 2, "duration_s": 4.000, "samples": 176400, "mode": "vbr", "xing": false},
+  "vbr_48000_mono_xing.mp3": {"sample_rate": 48000, "channels": 1, "duration_s": 6.000, "samples": 288000, "mode": "vbr", "xing": true},
+  "cbr_44100_stereo_nonframe_5123ms.mp3": {"sample_rate": 44100, "channels": 2, "duration_s": 5.123, "samples": 225924, "mode": "cbr", "xing": true},
+  "tags_complets.mp3": {"sample_rate": 44100, "channels": 1, "duration_s": 4.000, "samples": 176400, "mode": "cbr", "xing": true},
+  "tags_partiels_titre.mp3": {"sample_rate": 44100, "channels": 1, "duration_s": 4.000, "samples": 176400, "mode": "cbr", "xing": true},
+  "tags_partiels_artiste.mp3": {"sample_rate": 44100, "channels": 1, "duration_s": 4.000, "samples": 176400, "mode": "cbr", "xing": true},
+  "tags_absents.mp3": {"sample_rate": 44100, "channels": 1, "duration_s": 4.000, "samples": 176400, "mode": "cbr", "xing": true},
+  "Artiste Test - Titre Test.mp3": {"sample_rate": 44100, "channels": 1, "duration_s": 4.000, "samples": 176400, "mode": "cbr", "xing": true}
+}

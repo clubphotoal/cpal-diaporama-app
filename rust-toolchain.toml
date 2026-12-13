@@ -1,0 +1,7 @@
+# Chaîne Rust figée (audit M-13) : un nouveau clippy ne casse plus `-D warnings` sans décision.
+# Pour monter de version : changer `channel` ici ET `toolchain:` dans .github/workflows/ci.yml et
+# release.yml, corriger les nouveaux avertissements clippy, puis committer le tout ensemble.
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

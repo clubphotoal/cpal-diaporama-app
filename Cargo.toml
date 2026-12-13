@@ -1,0 +1,25 @@
+[workspace]
+resolver = "3"
+members = ["crates/diaporama-core", "crates/diaporama-cli", "app/src-tauri"]
+
+[workspace.package]
+version = "1.1.0-beta.3"
+edition = "2024"
+license = "GPL-3.0-only"
+publish = false
+
+[profile.dev]
+# Aucune info de débogage : builds et éditions de liens plus rapides, target/ plus petit.
+debug = 0
+
+[profile.test]
+debug = 0
+
+[profile.dev.package.diaporama-core]
+# Composition d'images (ombre, fondus) : sans optimisation, les tests de rendu seraient très
+# lents.
+opt-level = 2
+
+[profile.dev.package."*"]
+# Décodage d'images et d'audio utilisable en debug (tests).
+opt-level = 2
