@@ -70,7 +70,8 @@ notes de conception non publiées.
   Rust écrit seulement par main et par un lancement manuel. Avant tout `git push` :
   `tools/precheck.sh` (~8 min ; `--rapide` sans tests Rust).
 - `tools/gen-audio-fixtures.sh` : régénère les MP3 synthétiques de `tests/fixtures/audio/`.
-- `deny.toml`, `LICENSE` (GPL-3.0-only, embarquée en `LICENSE.txt`), `NOTICE.md` : licences et chaîne d'approvisionnement.
+- `deny.toml`, `LICENSE` (GPL-3.0-only, embarquée en `LICENSE.txt`), `NOTICE.md` : licences et chaîne d'approvisionnement ; `deny.toml` interdit aussi toute télémétrie et tout client HTTP/WebSocket autre que
+  `reqwest` sous `tauri-plugin-updater` (`[bans] deny`, `wrappers`), sur les plateformes construites.
 - Packaging : `app/src-tauri/tauri.macos.conf.json` (DMG universel, signature ad hoc `-`,
   D-37) et `tauri.windows.conf.json` (NSIS `currentUser`, français) déclarent les sidecars
   `binaries/ffmpeg|ffprobe-<triplet>` (dossier ignoré par git) ; `tauri.conf.json` n'en déclare pas,
