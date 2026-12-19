@@ -30,7 +30,9 @@ done
 
 fail() { echo "manifeste-maj : $*" >&2; exit 1; }
 
-[ -n "$VERSION" ] && [ -n "$TAG" ] && [ -n "$DEPOT" ] && [ -n "$SIG_MAC" ] && [ -n "$SIG_WIN" ] || usage
+if [ -z "$VERSION" ] || [ -z "$TAG" ] || [ -z "$DEPOT" ] || [ -z "$SIG_MAC" ] || [ -z "$SIG_WIN" ]; then
+  usage
+fi
 [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(alpha|beta|rc)\.[0-9]+)?$ ]] \
   || fail "version invalide : '$VERSION'"
 [ "$TAG" = "v$VERSION" ] || fail "l'étiquette '$TAG' ne correspond pas à la version '$VERSION'"
