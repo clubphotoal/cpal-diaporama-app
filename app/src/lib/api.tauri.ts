@@ -23,6 +23,7 @@ const AUDIO_EXTENSIONS = ["mp3", "flac", "wav", "ogg", "oga", "m4a", "aac"];
 
 export const tauriApi: Api = {
   appInfo: () => call("app_info"),
+  setDefaultAuthor: (author) => call("set_default_author", { author }),
   clearCache: () => call("clear_cache"),
   openLogs: () => call("open_logs"),
   openReleases: () => call("open_releases"),

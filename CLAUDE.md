@@ -44,7 +44,8 @@ notes de conception non publiées.
     `$APPCACHE/previews/**` et `$APPCACHE/music/**` ; vignettes et aperçus composés passent en
     data-URL) ; `previews/` et `music/` sont vidés au lancement.
     Dernier dossier source / de sortie : clés `last_source_folder`, `last_output_dir` de
-    `settings.json`. Tout nom de photo ou chemin venu de l'interface est revalidé côté Rust ;
+    `settings.json`. Auteur par défaut (« Paramètres ») : clé `default_author`, commande
+    `set_default_author` ; l'emporte sur l'auteur des photos pour un nouveau projet. Tout nom de photo ou chemin venu de l'interface est revalidé côté Rust ;
     `open_file`/`reveal_file` n'ouvrent que les fichiers produits par l'application ou du cache.
   - Audit (v1.1) : instance unique par verrou de fichier `instance.lock` dans `data_root` (sans
     plugin) ; `active-render.json` journalise le chemin exact du `<sortie>.mp4.cpal-part` en cours
@@ -57,7 +58,7 @@ notes de conception non publiées.
   - Niveau sonore du club (D-40) : le rendu mesure la musique (`audio::measure_range`), applique un
     gain statique `volume=` et pose l'étiquette `cpal-loudness` ; le bilan arrive dans
     `ProgressEvent.sound`. Commandes `measure_music` (prévention, carte Musique) et
-    `check_videos_sound` / `cancel_sound_check` (« Vérifier le son de vidéos… » dans « À propos » :
+    `check_videos_sound` / `cancel_sound_check` (« Vérifier le son de vidéos… » dans « Paramètres » :
     la boîte native est ouverte côté Rust, événement `sound://progress`). Jamais bloquant.
   - Dépôt d'un dossier sur la fenêtre : filtré en Rust (événement `folder-dropped`, dossiers
     seulement) ; progression du rendu : événement `render-progress`.
@@ -79,13 +80,16 @@ notes de conception non publiées.
   `tools/smoke-test.sh` (rendu réel par le CLI avec le sidecar), `tools/link-dev-sidecars.sh`.
   Guide membre : `docs/utilisateur/`.
 - **Mises à jour** (`app/src-tauri/src/updates.rs`, greffon `tauri-plugin-updater` utilisé côté Rust
-  seulement : aucune permission `updater:*`, URL figées dans le code). Aucune requête tant que
+  seulement : aucune permission `updater:*`, URL figées dans le code). Aucune requête automatique tant que
   l'usager n'a pas choisi « stable » ou « bêta » (`update_mode` : `ask|off|stable|beta`, défaut
   `ask`). Pas d'appel à `api.github.com` : un JSON statique des releases, au plus une fois par 24 h
   (horodatage `update_last_check` écrit AVANT la requête), 60 s minimum pour le bouton manuel,
   délai réseau 10 s. Jamais de version <= courante (semver). Signature minisign obligatoire ;
   clé publique dans `tauri.conf.json` (`plugins.updater.pubkey`), vide = `supported=false`.
-  Linux : `supported=false`. Installation refusée pendant un rendu. Commandes : `update_status`,
+  Bouton manuel : vérifie dans tous les modes ; en `ask`/`off`, canal de la version installée
+  (`check_channel`), réglage inchangé, jamais de page web ouverte d'office.
+  Linux : `supported=false` (vérification manuelle pour information, installation refusée).
+  Installation refusée pendant un rendu. Commandes : `update_status`,
   `set_update_mode`, `check_update`, `skip_update` (`update_skipped_version`), `install_update`
   (événement `update://progress`), `restart_app`. Points d'accès : stable
   `releases/latest/download/manifeste.json`, bêta `releases/download/canal-beta/beta.json`

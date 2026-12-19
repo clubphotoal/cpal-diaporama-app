@@ -397,19 +397,16 @@ impl Project {
         }
     }
 
-    /// Propose un titre (D-41, voir [`crate::suggest`]) aux photos retenues qui n'en ont pas et
-    /// dont le titre n'a jamais été saisi par le membre. Ne touche jamais un titre existant.
+    /// Propose un titre (D-41, voir [`crate::suggest`]) aux photos retenues qui n'en ont pas, y
+    /// compris celles dont le membre a effacé le titre : la demande est explicite et chaque
+    /// suggestion reste à valider. Ne touche jamais un titre existant.
     /// Retourne le nombre de suggestions posées.
     pub fn suggest_missing_titles(&mut self) -> usize {
         let wanted: Vec<usize> = self
             .photos
             .iter()
             .enumerate()
-            .filter(|(_, p)| {
-                !p.excluded
-                    && !p.title_edited
-                    && p.title.as_deref().is_none_or(|t| t.trim().is_empty())
-            })
+            .filter(|(_, p)| !p.excluded && p.title.as_deref().is_none_or(|t| t.trim().is_empty()))
             .map(|(i, _)| i)
             .collect();
         if wanted.is_empty() {
@@ -423,6 +420,7 @@ impl Project {
                 let photo = &mut self.photos[i];
                 photo.title = Some(title);
                 photo.title_suggested = true;
+                photo.title_edited = false;
                 count += 1;
             }
         }

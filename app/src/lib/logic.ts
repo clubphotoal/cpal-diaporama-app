@@ -292,13 +292,18 @@ export interface PresentationDefaults {
 /**
  * Titre et auteur proposés (§4.6) : le nom du dossier ; l'auteur des photos en mode
  * « Lightroom » (à confirmer s'il y en a plusieurs), rien en mode « Saisir moi-même ».
+ * L'auteur par défaut des « Paramètres », s'il est configuré, l'emporte dans les deux modes.
  */
 export function presentationDefaults(
   folderName: string,
   photos: readonly Pick<PhotoView, "creator" | "excluded">[],
   mode: CreditsSource,
   subtitle = "",
+  defaultAuthor = "",
 ): PresentationDefaults {
+  if (defaultAuthor.trim()) {
+    return { slideshow: { title: folderName, author: defaultAuthor.trim(), subtitle }, authorConfirmed: true };
+  }
   if (mode === "manual") {
     return { slideshow: { title: folderName, author: "", subtitle }, authorConfirmed: true };
   }

@@ -16,6 +16,7 @@
   import FichierPreset from "./popups/FichierPreset.svelte";
   import MiseAJour from "./popups/MiseAJour.svelte";
   import MisesAJourQuestion from "./popups/MisesAJourQuestion.svelte";
+  import Parametres from "./popups/Parametres.svelte";
   import OublierProjet from "./popups/OublierProjet.svelte";
   import Notification from "./side/Notification.svelte";
   import VotreDiaporama from "./side/VotreDiaporama.svelte";
@@ -85,6 +86,7 @@
 <Notification />
 
 {#if app.aboutOpen}<APropos />{/if}
+{#if app.settingsOpen}<Parametres />{/if}
 {#if app.presetFileOpen}<FichierPreset />{/if}
 {#if app.forgetTarget}<OublierProjet />{/if}
 {#if app.updateQuestionOpen}<MisesAJourQuestion />{/if}

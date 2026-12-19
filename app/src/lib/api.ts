@@ -34,11 +34,13 @@ export interface Api {
   // --- Application ---------------------------------------------------------------------------
   /** Version de l'application et du paramètre d'export, système, App Translocation. */
   appInfo(): Promise<AppInfo>;
+  /** Enregistre l'auteur par défaut (vide : retiré) ; renvoie la valeur nettoyée. */
+  setDefaultAuthor(author: string): Promise<string>;
   /** Vide le cache (vignettes, aperçus) : jamais les photos ni les projets. */
   clearCache(): Promise<void>;
   /** Ouvre le dossier des journaux dans le gestionnaire de fichiers. */
   openLogs(): Promise<void>;
-  /** Ouvre la page des versions dans le navigateur (« Vérifier les mises à jour »). */
+  /** Ouvre la page des versions dans le navigateur (systèmes sans installation automatique). */
   openReleases(): Promise<void>;
   /** Ouvre un lien fixe de « À propos » : site du club, courriel au club, code source. */
   openLink(link: ExternalLink): Promise<void>;
@@ -144,9 +146,10 @@ export interface Api {
   /** Enregistre le choix de l'usager (« off », « stable » ou « beta ») : jamais de réseau. */
   setUpdateMode(mode: UpdateMode): Promise<UpdateStatus>;
   /**
-   * Vérification : réseau seulement en mode « stable »/« beta » sur un système pris en charge.
-   * Automatique (`manual` faux) : au plus une fois par 24 h, ignore la version sautée ; manuelle :
-   * 60 s minimum entre deux vérifications. Erreur réseau : message français court.
+   * Vérification. Automatique (`manual` faux) : seulement en mode « stable »/« beta » sur un
+   * système pris en charge, au plus une fois par 24 h, ignore la version sautée. Manuelle : dans
+   * tous les modes (sans canal choisi, celui de la version installée), 60 s minimum entre deux
+   * vérifications. Erreur réseau : message français court.
    */
   checkUpdate(manual: boolean): Promise<UpdateStatus>;
   /** « Ignorer cette version » : elle n'est plus proposée par les vérifications automatiques. */

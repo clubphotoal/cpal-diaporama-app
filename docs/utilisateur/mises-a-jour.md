@@ -8,12 +8,12 @@ n'est vérifié ni installé sans votre accord.
 Au premier lancement, l'application demande : « Vérifier les mises à jour une fois par jour ? »
 Trois choix, aucun présélectionné :
 
-- **Non** : l'application ne contacte jamais Internet pour cela ;
+- **Non** : l'application ne vérifie jamais d'elle-même (le bouton manuel reste disponible) ;
 - **Oui, versions stables** : seulement les versions terminées et testées ;
 - **Oui, y compris les bêtas** : les versions d'essai, proposées avant les stables. Elles peuvent
   contenir des défauts.
 
-Tant que vous n'avez pas répondu, aucune requête n'est faite. Vous pouvez changer d'avis à tout
+Tant que vous n'avez pas répondu, aucune vérification automatique n'est faite. Vous pouvez changer d'avis à tout
 moment dans la fenêtre « À propos ».
 
 ## Ce qui est envoyé
@@ -25,7 +25,10 @@ pour toute visite d'un site.
 
 Si la requête échoue (pas de réseau, par exemple), l'application n'insiste pas : elle réessaie
 seulement au créneau suivant, le lendemain. Le bouton **Vérifier les mises à jour** permet une
-vérification à la demande, avec une attente minimale de 60 secondes entre deux vérifications.
+vérification à la demande, avec une attente minimale de 60 secondes entre deux vérifications. Il
+fonctionne même si vous avez répondu **Non** : l'application fait alors une seule vérification, dans
+le canal de la version installée (bêta si vous avez une bêta, stable sinon), et vous propose la mise
+à jour s'il y en a une.
 
 ## Quand une version est disponible
 
@@ -51,7 +54,8 @@ une version stable, réinstallez-la à la main depuis la page des versions.
 
 ## Linux
 
-Aucun installateur n'est distribué pour Linux : aucune vérification n'y est faite.
+Aucun installateur n'est distribué pour Linux : aucune vérification automatique n'y est faite. Le
+bouton **Vérifier les mises à jour** indique si une version plus récente existe, sans l'installer.
 
 ## Première version avec mises à jour
 

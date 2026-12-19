@@ -525,19 +525,25 @@ impl Backend {
 
     /// Décide d'une vérification réseau et, si elle a lieu, enregistre l'horodatage AVANT la
     /// requête : un échec n'est jamais réessayé avant le créneau suivant. `Ok(None)` : rien à
-    /// faire (mode inactif, non pris en charge, ou automatique trop tôt) ; `Err` : vérification
-    /// manuelle trop rapprochée de la précédente.
+    /// faire (automatique en mode inactif, non pris en charge ou trop tôt) ; `Err` : vérification
+    /// manuelle trop rapprochée de la précédente. Une vérification manuelle est permise dans tous
+    /// les modes et sur tous les systèmes (sous Linux, pour information : rien à installer).
     pub fn claim_update_check(&self, now: u64, manual: bool) -> Res<Option<UpdateMode>> {
-        self.claim_update_check_with(updates::supported(), now, manual)
+        let allowed = if manual {
+            updates::has_pubkey()
+        } else {
+            updates::supported()
+        };
+        self.claim_update_check_with(allowed, now, manual)
     }
 
     pub fn claim_update_check_with(
         &self,
-        supported: bool,
+        allowed: bool,
         now: u64,
         manual: bool,
     ) -> Res<Option<UpdateMode>> {
-        if !supported || lock(&self.installed_update).is_some() {
+        if !allowed || lock(&self.installed_update).is_some() {
             return Ok(None);
         }
         // Mode et dernière vérification lus sous le même verrou que l'écriture.
@@ -549,6 +555,7 @@ impl Backend {
                 .get("update_mode")
                 .and_then(|v| v.as_str()),
         );
+        let mode = updates::check_channel(mode, env!("CARGO_PKG_VERSION"), manual);
         if !mode.is_active() {
             return Ok(None);
         }
@@ -583,7 +590,8 @@ impl Backend {
     ) {
         let skipped = self.string_setting("update_skipped_version");
         let mut pending = lock(&self.pending_update);
-        if self.update_mode() != mode || lock(&self.installed_update).is_some() {
+        let channel = updates::check_channel(self.update_mode(), env!("CARGO_PKG_VERSION"), manual);
+        if channel != mode || lock(&self.installed_update).is_some() {
             return;
         }
         *pending = found.filter(|u| {
@@ -612,11 +620,6 @@ impl Backend {
             return Err(updates::MSG_RENDERING.into());
         }
         Ok(guard)
-    }
-
-    /// Le canal courant autorise-t-il encore l'installation ?
-    pub fn update_channel_active(&self) -> bool {
-        self.update_mode().is_active()
     }
 
     /// Une installation est en cours.
@@ -679,9 +682,24 @@ impl Backend {
             last_source_folder: self
                 .string_setting("last_source_folder")
                 .filter(|d| Path::new(d).is_dir()),
+            default_author: self.string_setting("default_author").unwrap_or_default(),
             ffmpeg,
             ffmpeg_error,
         }
+    }
+
+    /// Enregistre l'auteur par défaut (vide : retiré) et rend la valeur nettoyée.
+    pub fn set_default_author(&self, author: &str) -> String {
+        let author = clean_text(author, MAX_STRING_CHARS);
+        self.update_settings(|s| {
+            if author.is_empty() {
+                s.extra.remove("default_author");
+            } else {
+                s.extra
+                    .insert("default_author".into(), author.clone().into());
+            }
+        });
+        author
     }
 
     pub fn clear_cache(&self) -> Res<()> {

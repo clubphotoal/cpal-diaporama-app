@@ -67,6 +67,8 @@ Vous pouvez laisser Lightroom ouvert pendant la suite.
    - **Page titre** : saisissez le **titre du diaporama** et l'**auteur** (obligatoires), et au
      besoin un **sous-titre** (par exemple « Automne 2026 »). L'auteur n'apparaît que sur la
      page titre. Si vos photos ont plusieurs auteurs, choisissez-en un, ou cliquez sur **Confirmer**.
+     Pour ne plus le saisir, inscrivez un **auteur par défaut** dans les **Paramètres** (l'engrenage
+     en haut à droite) : il est proposé pour chaque nouveau diaporama.
    - **Titre des photos** : **Afficher** ou **Ne pas afficher** le titre sur chaque photo, et
      dans quel coin. Le titre s'écrit en petit, sans fond, dans la marge autour de la photo
      (au-dessus ou au-dessous selon le coin) : il ne touche jamais la photo. Un titre trop long

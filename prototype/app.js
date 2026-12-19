@@ -102,6 +102,7 @@ const PATHS = {
   bulb: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6M10 22h4"/>',
   check: '<path d="m5 12 5 5 9-10"/>', x: '<path d="M18 6 6 18M6 6l12 12"/>', dot: '<circle cx="12" cy="12" r="2"/>',
   alert: '<path d="M12 9v4m0 4h.01M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4M4.9 4.9l2.9 2.9m8.4 8.4 2.9 2.9m0-14.2-2.9 2.9m-8.4 8.4-2.9 2.9"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
   download: '<path d="M12 4v11m0 0 4-4m-4 4-4-4M5 20h14"/>', drop: '<path d="M12 16V5m0 0-4 4m4-4 4 4M5 20h14"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2"/>',
@@ -174,6 +175,7 @@ function presentationParDefaut() {
   } else {
     S.author = ""; S.authorConfirmed = true;
   }
+  if (auteurDefaut) { S.author = auteurDefaut; S.authorConfirmed = true; } // « Paramètres »
 }
 
 /* Crédit musical : seulement si titre et/ou artiste sont renseignés et confirmés (« Ces informations sont correctes ») */
@@ -312,6 +314,7 @@ function renderTopbar() {
     ${S.screen === "app" ? `<span class="project-name">${esc(S.projectName || "Nouveau diaporama")}</span>` : ""}
     <span class="topbar-spacer"></span>
     <button class="cpal-btn-secondary" data-act="new">Nouveau diaporama</button>
+    <button class="icon-btn" data-act="settings" aria-label="Paramètres" title="Paramètres">${ic("gear", 20)}</button>
     <button class="icon-btn" data-act="about" aria-label="À propos" title="À propos">${ic("info", 20)}</button>`;
 }
 
@@ -795,16 +798,34 @@ function openPlayer(titre, legende) {
   });
 }
 
+/* Paramètres : auteur par défaut (l'emporte sur l'auteur des photos), vérification du son */
+let auteurDefaut = "";
+function openSettings() {
+  openModal({
+    title: "Paramètres",
+    body: `<div class="field-row"><label class="field-label" for="default-author">Auteur par défaut</label><input class="cpal-input" id="default-author" value="${esc(auteurDefaut)}" placeholder="Nom de l'auteur" data-autofocus>
+      <span class="hint">Proposé pour chaque nouveau diaporama, à la place de l'auteur trouvé dans les photos. Vous pouvez le changer dans chaque diaporama. Laissez vide pour utiliser l'auteur des photos.</span></div>
+      <h3 class="field-label">Niveau sonore</h3>
+      <p class="hint">Le volume de chaque vidéo est ajusté automatiquement au niveau du club. Pour contrôler des vidéos déjà produites :</p>
+      <div class="row"><button class="cpal-btn-secondary" data-sound>Vérifier le son de vidéos…</button></div>`,
+    foot: `<button class="cpal-btn" data-close>Fermer</button>`,
+    onMount: (el) => {
+      $("#default-author", el).addEventListener("input", (e) => { auteurDefaut = e.target.value.trim(); });
+      $("[data-sound]", el).addEventListener("click", () => toast("Dans l'application, une fenêtre de choix de vidéos s'ouvrirait."));
+    },
+  });
+}
+
 function openAbout() {
   const pv = { absent: "non installé", installed: S.presetNote === "maj" ? PRESET_NEW : PRESET_VER, update: `${PRESET_VER} (${PRESET_NEW} disponible)` }[S.preset];
   openModal({
     title: "À propos de CPAL Diaporama",
     body: `<dl class="about-grid"><dt>Application</dt><dd>${APP_VER}</dd><dt>Paramètre d'export</dt><dd>${pv}</dd></dl>
-      <div class="row"><a class="cpal-btn-secondary" href="https://example.invalid/cpal-diaporama/releases" data-fake-link target="_blank" rel="noopener">Vérifier les mises à jour</a><button class="cpal-btn-secondary" data-act="fakeLogs">Ouvrir les journaux</button><button class="cpal-btn-secondary" data-act="fakeCache">Vider le cache</button></div>
+      <div class="row"><button class="cpal-btn-secondary" data-check-upd>Vérifier les mises à jour</button><button class="cpal-btn-secondary" data-act="fakeLogs">Ouvrir les journaux</button><button class="cpal-btn-secondary" data-act="fakeCache">Vider le cache</button></div>
       <h3 class="field-label" id="maj-h">Mises à jour</h3>
       <div class="segmented" role="radiogroup" aria-labelledby="maj-h">${[["off", "Désactivées"], ["stable", "Stables"], ["beta", "Bêtas"]].map(([m, l]) => `<label class="cpal-radio-row ${S.upd.mode === m ? "is-on" : ""}"><input type="radio" name="maj" data-maj="${m}" ${S.upd.mode === m ? "checked" : ""}> ${l}</label>`).join("")}</div>
       <p class="notice is-warning" role="note" data-maj-warn ${S.upd.mode === "beta" ? "" : "hidden"}>Les bêtas sont des versions d'essai : elles peuvent contenir des erreurs. Une bêta n'est jamais remplacée par une version plus ancienne.</p>
-      <p class="hint">Avec « Stables » ou « Bêtas », l'application vérifie au plus une fois par jour et demande toujours votre accord avant d'installer. « Vérifier les mises à jour » interroge alors GitHub tout de suite ; sinon il ouvre la page des versions dans votre navigateur (lien fictif dans ce prototype).</p>`,
+      <p class="hint">Avec « Stables » ou « Bêtas », l'application vérifie au plus une fois par jour et demande toujours votre accord avant d'installer. « Vérifier les mises à jour » interroge GitHub tout de suite, quel que soit ce choix.</p>`,
     foot: `<button class="cpal-btn" data-close>Fermer</button>`,
     onMount: (el) => {
       $$("[data-maj]", el).forEach((r) => r.addEventListener("change", () => {
@@ -813,7 +834,7 @@ function openAbout() {
         $("[data-maj-warn]", el).hidden = S.upd.mode !== "beta";
         renderBanner(); announce(S.upd.mode === "beta" ? "Mises à jour : bêtas. Ce sont des versions d'essai qui peuvent contenir des erreurs." : S.upd.mode === "stable" ? "Mises à jour : versions stables." : "Mises à jour désactivées.");
       }));
-      $("[data-fake-link]", el).addEventListener("click", (e) => { e.preventDefault(); if (S.upd.mode === "off") { toast("Dans l'application, la page des versions s'ouvrirait dans votre navigateur."); return; }
+      $("[data-check-upd]", el).addEventListener("click", () => {
         if (S.upd.offer) openUpdateConfirm(); else toast(`Aucune mise à jour : vous avez la version la plus récente (${APP_VER}).`); });
       $('[data-act="fakeLogs"]', el).addEventListener("click", () => toast(`Les journaux s'ouvriraient dans ${W().fm}.`));
       $('[data-act="fakeCache"]', el).addEventListener("click", () => toast("Cache vidé. Vos photos et vos projets n'ont pas été touchés."));
@@ -877,6 +898,7 @@ function openPresetFileDialog() {
 const ACTIONS = {
   home() { S.screen = "home"; S.scenario = "home"; render(); },
   new() { resetProject(); S.screen = "app"; S.scenario = "nouveau"; render(); $("#cardh-1").focus(); },
+  settings() { openSettings(); },
   about() { openAbout(); },
   updOpen() { openUpdateConfirm(); },
   toggle(el) { const n = +el.dataset.id; setOpen(S.openCard === n ? 0 : n); $(`#cardh-${n}`).focus(); },

@@ -43,11 +43,14 @@ describe("mises à jour", () => {
     app.dismissUpdateQuestion();
     expect(app.updateQuestionOpen).toBe(false);
     expect(app.updateStatus?.mode).toBe("ask");
-    // « Vérifier » en mode « ask » ouvre la page des versions, sans vérification.
+    // « Vérifier » en mode « ask » vérifie dans l'application, sans ouvrir le navigateur ni
+    // changer le réglage.
     const open = vi.spyOn(api, "openReleases");
     await run(app.checkUpdates(true));
-    expect(open).toHaveBeenCalledOnce();
-    expect(check).not.toHaveBeenCalled();
+    expect(check).toHaveBeenCalledExactlyOnceWith(true);
+    expect(open).not.toHaveBeenCalled();
+    expect(app.updateStatus?.mode).toBe("ask");
+    expect(app.toasts.at(-1)?.message).toMatch(/Aucune mise à jour/);
     check.mockRestore();
     open.mockRestore();
   });
@@ -59,6 +62,29 @@ describe("mises à jour", () => {
     expect(app.updateStatus?.mode).toBe("off");
     expect(check).not.toHaveBeenCalled();
     check.mockRestore();
+  });
+
+  it("bouton manuel en mode désactivé : la mise à jour trouvée est proposée", async () => {
+    const before = app.updateStatus!;
+    const open = vi.spyOn(api, "openReleases");
+    const check = vi.spyOn(api, "checkUpdate").mockResolvedValue({
+      ...before,
+      available: { version: "9.9.9", prerelease: false, notes: "", date: null },
+    });
+    await run(app.checkUpdates(true));
+    expect(app.updateStatus?.mode).toBe("off");
+    expect(app.updateConfirmOpen).toBe(true);
+    expect(open).not.toHaveBeenCalled();
+    // Système sans installateur (Linux) : annoncée, jamais installée.
+    const install = vi.spyOn(api, "installUpdate");
+    app.updateStatus = { ...app.updateStatus!, supported: false };
+    await app.installUpdate();
+    expect(install).not.toHaveBeenCalled();
+    app.closeUpdateConfirm();
+    app.updateStatus = before;
+    check.mockRestore();
+    install.mockRestore();
+    open.mockRestore();
   });
 
   it("« Oui, versions stables » : vérifie, rien de plus récent", async () => {

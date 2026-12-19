@@ -1,5 +1,4 @@
 <script lang="ts">
-  import Volume2 from "@lucide/svelte/icons/volume-2";
   import Modal from "../components/Modal.svelte";
   import { api, type ExternalLink } from "../lib/api";
   import { lastCheckLabel, UPDATE_MODE_LABELS, updatesEnabled } from "../lib/logic";
@@ -24,10 +23,6 @@
   }
 
   function close(): void {
-    // Rien n'est conservé : une vérification en cours est annulée, les verdicts sont oubliés.
-    if (app.soundCheckRunning) void app.cancelSoundCheck();
-    app.soundCheckResults = null;
-    app.soundCheckError = null;
     app.aboutOpen = false;
   }
 </script>
@@ -76,49 +71,19 @@
         ancienne.
       </p>
     {/if}
-    {#if app.updateError}<p class="hint" role="alert">{app.updateError}</p>{/if}
   {/if}
+  {#if app.updateError}<p class="hint" role="alert">{app.updateError}</p>{/if}
   <p class="hint">
     {#if enabled}
       Une vérification automatique a lieu au plus une fois par jour (dernière : {lastCheckLabel(status?.last_check ?? null)}).
       « Vérifier les mises à jour » interroge GitHub tout de suite ; rien n'est installé sans votre accord.
     {:else if status?.supported && status.mode === "off"}
-      Les mises à jour automatiques sont désactivées. « Vérifier les mises à jour » ouvre la page des versions dans votre navigateur.
+      Les vérifications automatiques sont désactivées. « Vérifier les mises à jour » interroge GitHub une seule fois, à votre demande ;
+      rien n'est installé sans votre accord.
     {:else}
-      « Vérifier les mises à jour » ouvre la page des versions dans votre navigateur.
+      « Vérifier les mises à jour » interroge GitHub une seule fois, à votre demande ; rien n'est installé sans votre accord.
     {/if}
   </p>
-  <!-- Contrôle a posteriori : lit l'étiquette cpal-loudness ou mesure le son. La sélection des
-       fichiers se fait dans la boîte native ouverte par Rust ; rien n'est conservé. -->
-  <h3 class="field-label">Niveau sonore</h3>
-  <p class="hint">Le volume de chaque vidéo est ajusté automatiquement au niveau du club. Pour contrôler des vidéos déjà produites :</p>
-  <div class="row">
-    {#if app.soundCheckRunning}
-      <span class="hint" role="status">
-        Vérification…{app.soundCheckProgress
-          ? ` ${Math.min(app.soundCheckProgress.done + 1, app.soundCheckProgress.total)}/${app.soundCheckProgress.total}`
-          : ""}
-      </span>
-      <button type="button" class="cpal-btn-secondary" onclick={() => app.cancelSoundCheck()}>Annuler</button>
-    {:else}
-      <button type="button" class="cpal-btn-secondary" onclick={() => void app.checkVideosSound()}>
-        <Volume2 size={16} strokeWidth={2} class="i" aria-hidden="true" /> Vérifier le son de vidéos…
-      </button>
-    {/if}
-  </div>
-  {#if app.soundCheckError}
-    <p class="hint" role="alert">{app.soundCheckError}</p>
-  {/if}
-  {#if app.soundCheckResults}
-    <ul class="sound-check-results" role="status" aria-label="Son des vidéos vérifiées">
-      {#each app.soundCheckResults as result, i (i)}
-        <li>
-          {#if result.anomalies.length > 0}<span class="sound-check-warn" aria-hidden="true">▲</span>{/if}
-          <strong>{result.name}</strong> : {result.verdict}
-        </li>
-      {/each}
-    </ul>
-  {/if}
   <label class="cpal-checkbox-row">
     <input type="checkbox" checked={app.textLarge} onchange={(e) => app.setTextLarge(e.currentTarget.checked)} />
     Agrandir le texte

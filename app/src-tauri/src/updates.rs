@@ -1,6 +1,7 @@
 //! Mises à jour automatiques, avec l'accord de l'usager (canaux « stable » et « bêta »).
 //!
-//! Principes : aucune requête réseau tant que l'usager n'a pas choisi un canal ; un seul fichier
+//! Principes : aucune requête automatique tant que l'usager n'a pas choisi un canal (le bouton
+//! « Vérifier les mises à jour » vaut accord pour une seule vérification) ; un seul fichier
 //! JSON statique servi par les releases (jamais `api.github.com`), au plus une fois par 24 h en
 //! automatique et 60 s d'écart entre deux vérifications manuelles ; jamais de retour en arrière.
 //! Le greffon officiel `tauri-plugin-updater` n'est utilisé que d'ici (côté Rust) : aucune
@@ -43,9 +44,13 @@ pub const MAX_NOTES_CHARS: usize = 4000;
 
 pub const MSG_NETWORK: &str =
     "Impossible de vérifier les mises à jour pour le moment. Réessayez plus tard.";
+pub const MSG_NOT_PUBLISHED: &str =
+    "Aucune version n'a été trouvée sur GitHub pour le moment. Réessayez plus tard.";
 pub const MSG_TOO_SOON: &str = "Une vérification vient d'avoir lieu. Patientez une minute.";
 pub const MSG_INSTALLING: &str = "Une mise à jour est déjà en cours d'installation.";
 pub const MSG_NO_UPDATE: &str = "Aucune mise à jour à installer.";
+pub const MSG_NOT_INSTALLABLE: &str =
+    "L'installation automatique n'est pas offerte sur ce système.";
 pub const MSG_RENDERING: &str =
     "Une vidéo est en cours de création : installez la mise à jour une fois qu'elle est terminée.";
 
@@ -94,6 +99,18 @@ pub fn has_pubkey() -> bool {
 /// Les mises à jour existent : installateur distribué (macOS, Windows) et clé publique présente.
 pub fn supported() -> bool {
     (cfg!(target_os = "macos") || cfg!(target_os = "windows")) && has_pubkey()
+}
+
+/// Canal d'une vérification. Sans canal choisi (`Ask`, `Off`), une vérification manuelle suit
+/// celui de la version installée : bêta pour une bêta, stable sinon. Le réglage ne change pas.
+pub fn check_channel(mode: UpdateMode, current: &str, manual: bool) -> UpdateMode {
+    if mode.is_active() || !manual {
+        mode
+    } else if is_prerelease(current) {
+        UpdateMode::Beta
+    } else {
+        UpdateMode::Stable
+    }
 }
 
 /// Secondes Unix actuelles.
@@ -214,17 +231,27 @@ pub async fn fetch<R: Runtime>(
         return Ok(None);
     };
     let url: url::Url = endpoint.parse().map_err(|_| MSG_NETWORK.to_string())?;
-    let updater = app
+    let mut builder = app
         .updater_builder()
         .endpoints(vec![url])
         .map_err(|e| log_error("adresse refusée", &e))?
-        .timeout(CHECK_TIMEOUT)
+        .timeout(CHECK_TIMEOUT);
+    if !supported() {
+        // Linux est absent du manifeste : on lit la version d'une plateforme publiée, pour
+        // information seulement (`install` refuse).
+        builder = builder.target("windows-x86_64");
+    }
+    let updater = builder
         .build()
         .map_err(|e| log_error("préparation impossible", &e))?;
-    let found = updater
-        .check()
-        .await
-        .map_err(|e| log_error("vérification échouée", &e))?;
+    let found = updater.check().await.map_err(|e| {
+        let message = log_error("vérification échouée", &e);
+        match e {
+            // Réponse reçue, mais pas de manifeste (aucune version publiée sur ce canal).
+            tauri_plugin_updater::Error::ReleaseNotFound => MSG_NOT_PUBLISHED.to_string(),
+            _ => message,
+        }
+    })?;
     Ok(found.map(|mut u| {
         // Le délai de 10 s ne vaut que pour la vérification ; le téléchargement a le sien.
         u.timeout = Some(DOWNLOAD_TIMEOUT);
@@ -260,11 +287,11 @@ pub async fn check<R: Runtime>(
 /// mise à jour trouvée par la dernière vérification. Sous Windows l'installateur ferme
 /// l'application ; sous macOS l'interface appelle ensuite `restart_app`.
 pub async fn install<R: Runtime>(app: &AppHandle<R>, backend: &Arc<Backend>) -> Result<(), String> {
+    if !supported() {
+        return Err(MSG_NOT_INSTALLABLE.into());
+    }
     // Verrou pris jusqu'à la fin : ni rendu ni seconde installation pendant ce temps.
     let _guard = backend.begin_install()?;
-    if !backend.update_channel_active() {
-        return Err(MSG_NO_UPDATE.into());
-    }
     let update = backend.pending_update().ok_or(MSG_NO_UPDATE)?;
     let info = info_from(&update);
     let emit = |p: UpdateProgress| {
@@ -297,8 +324,12 @@ pub async fn install<R: Runtime>(app: &AppHandle<R>, backend: &Arc<Backend>) -> 
         downloaded: bytes.len() as u64,
         total: Some(bytes.len() as u64),
     });
-    // Le canal a pu changer pendant le téléchargement : on n'installe pas une bêta en mode stable.
-    if !backend.update_channel_active() {
+    // Le canal a pu changer pendant le téléchargement (la mise à jour trouvée est alors oubliée) :
+    // on n'installe pas une bêta en mode stable.
+    if backend
+        .pending_update()
+        .is_none_or(|u| u.version != update.version)
+    {
         return Err(MSG_NO_UPDATE.into());
     }
     emit(UpdateProgress {
@@ -574,6 +605,47 @@ mod tests {
     }
 
     #[test]
+    fn manual_check_follows_the_installed_version_without_a_channel() {
+        for mode in [UpdateMode::Ask, UpdateMode::Off] {
+            assert_eq!(check_channel(mode, "1.2.0-beta.1", true), UpdateMode::Beta);
+            assert_eq!(check_channel(mode, "1.2.0", true), UpdateMode::Stable);
+            assert_eq!(check_channel(mode, "1.2.0", false), mode);
+        }
+        // Un canal choisi l'emporte toujours.
+        assert_eq!(
+            check_channel(UpdateMode::Stable, "1.2.0-beta.1", true),
+            UpdateMode::Stable
+        );
+        assert_eq!(
+            check_channel(UpdateMode::Beta, "1.2.0", true),
+            UpdateMode::Beta
+        );
+    }
+
+    #[test]
+    fn manual_check_is_allowed_when_automatic_updates_are_off() {
+        let root = tempfile::tempdir().unwrap();
+        let b = backend(root.path());
+        b.set_update_mode(UpdateMode::Off);
+        let channel = check_channel(UpdateMode::Off, env!("CARGO_PKG_VERSION"), true);
+        assert_eq!(b.claim_update_check_with(true, 1_000_000, false), Ok(None));
+        assert_eq!(
+            b.claim_update_check_with(true, 1_000_000, true),
+            Ok(Some(channel))
+        );
+        // Plancher de 60 s, réglage inchangé, toujours rien d'automatique.
+        assert_eq!(
+            b.claim_update_check_with(true, 1_000_030, true),
+            Err(MSG_TOO_SOON.to_string())
+        );
+        assert_eq!(b.update_status().mode, UpdateMode::Off);
+        assert_eq!(
+            b.claim_update_check_with(true, 1_000_000 + 2 * DAY, false),
+            Ok(None)
+        );
+    }
+
+    #[test]
     fn unreadable_settings_are_never_overwritten() {
         let root = tempfile::tempdir().unwrap();
         let data = root.path().join("data");
@@ -596,7 +668,7 @@ mod tests {
         b.set_update_mode(UpdateMode::Beta);
         assert_eq!(b.update_status().last_check, Some(1_000_000));
         b.set_update_mode(UpdateMode::Off);
-        assert_eq!(b.claim_update_check_with(true, 5, true), Ok(None));
+        assert_eq!(b.claim_update_check_with(true, 5, false), Ok(None));
         assert!(b.skip_update("1.9.0").is_ok());
         assert!(b.skip_update("0.0.0-beta.1").is_ok());
         assert!(b.skip_update("n'importe quoi").is_err());
