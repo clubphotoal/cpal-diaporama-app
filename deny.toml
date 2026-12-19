@@ -10,6 +10,14 @@
 # contre la liste ci-dessous ; la CI est désormais la vérification de référence.
 
 [graph]
+# Plateformes réellement construites (CI et installateurs) : les dépendances propres à iOS ou
+# Android (par ex. reqwest dans tauri) ne sont pas examinées.
+targets = [
+  "x86_64-unknown-linux-gnu",
+  "aarch64-apple-darwin",
+  "x86_64-apple-darwin",
+  "x86_64-pc-windows-msvc",
+]
 all-features = false
 no-default-features = false
 
@@ -57,7 +65,42 @@ multiple-versions = "warn"
 wildcards = "deny"
 # Dépendances par chemin entre crates du workspace (non publiées) : pas de version à fixer.
 allow-wildcard-paths = true
-deny = []
+# Aucun suivi ni accès réseau caché (pas de télémétrie, d'analyse d'usage ni de rapport de plantage) :
+# la seule requête réseau de l'application est la vérification des mises à jour, faite par
+# tauri-plugin-updater avec l'accord de l'usager. Le client HTTP n'est admis que par ce chemin
+# (`wrappers` : seuls parents directs autorisés) ; tout autre client HTTP/WebSocket, toute
+# bibliothèque de télémétrie et tout greffon Tauri réseau font échouer `cargo deny`.
+deny = [
+  # Chemin autorisé : cpal-diaporama-app -> tauri-plugin-updater -> reqwest -> hyper…
+  { crate = "tauri-plugin-updater", wrappers = ["cpal-diaporama-app"], reason = "mises à jour : seulement l'application" },
+  { crate = "reqwest", wrappers = ["tauri-plugin-updater"], reason = "client HTTP réservé aux mises à jour" },
+  { crate = "hyper-rustls", wrappers = ["reqwest"], reason = "client HTTP réservé aux mises à jour" },
+  { crate = "hyper-util", wrappers = ["reqwest", "hyper-rustls"], reason = "client HTTP réservé aux mises à jour" },
+  { crate = "hyper", wrappers = ["reqwest", "hyper-util", "hyper-rustls"], reason = "client HTTP réservé aux mises à jour" },
+  # Autres clients HTTP ou WebSocket : interdits.
+  { crate = "ureq", reason = "aucun accès réseau hors mises à jour" },
+  { crate = "attohttpc", reason = "aucun accès réseau hors mises à jour" },
+  { crate = "isahc", reason = "aucun accès réseau hors mises à jour" },
+  { crate = "curl", reason = "aucun accès réseau hors mises à jour" },
+  { crate = "surf", reason = "aucun accès réseau hors mises à jour" },
+  { crate = "minreq", reason = "aucun accès réseau hors mises à jour" },
+  { crate = "ehttp", reason = "aucun accès réseau hors mises à jour" },
+  { crate = "tungstenite", reason = "aucun accès réseau hors mises à jour" },
+  { crate = "tokio-tungstenite", reason = "aucun accès réseau hors mises à jour" },
+  { crate = "async-tungstenite", reason = "aucun accès réseau hors mises à jour" },
+  # Télémétrie, analyse d'usage, rapports de plantage : interdits.
+  { crate = "sentry", reason = "aucun suivi" },
+  { crate = "sentry-core", reason = "aucun suivi" },
+  { crate = "opentelemetry", reason = "aucun suivi" },
+  { crate = "opentelemetry-otlp", reason = "aucun suivi" },
+  { crate = "posthog-rs", reason = "aucun suivi" },
+  { crate = "segment", reason = "aucun suivi" },
+  { crate = "tauri-plugin-aptabase", reason = "aucun suivi" },
+  # Greffons Tauri qui ouvriraient le réseau à l'interface (D-03) : interdits.
+  { crate = "tauri-plugin-http", reason = "aucun accès réseau depuis l'interface (D-03)" },
+  { crate = "tauri-plugin-websocket", reason = "aucun accès réseau depuis l'interface (D-03)" },
+  { crate = "tauri-plugin-upload", reason = "aucun accès réseau depuis l'interface (D-03)" },
+]
 skip = []
 
 [sources]
