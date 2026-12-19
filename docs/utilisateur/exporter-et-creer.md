@@ -67,8 +67,9 @@ Vous pouvez laisser Lightroom ouvert pendant la suite.
    - **Page titre** : saisissez le **titre du diaporama** et l'**auteur** (obligatoires), et au
      besoin un **sous-titre** (par exemple « Automne 2026 »). L'auteur n'apparaît que sur la
      page titre. Si vos photos ont plusieurs auteurs, choisissez-en un, ou cliquez sur **Confirmer**.
-     Pour ne plus le saisir, inscrivez un **auteur par défaut** dans les **Paramètres** (l'engrenage
-     en haut à droite) : il est proposé pour chaque nouveau diaporama.
+     Pour ne plus le saisir, inscrivez un **auteur par défaut** dans les
+     [**Paramètres**](parametres.md) (l'engrenage en haut à droite) : il est proposé pour chaque
+     nouveau diaporama, à la place de l'auteur trouvé dans les photos.
    - **Titre des photos** : **Afficher** ou **Ne pas afficher** le titre sur chaque photo, et
      dans quel coin. Le titre s'écrit en petit, sans fond, dans la marge autour de la photo
      (au-dessus ou au-dessous selon le coin) : il ne touche jamais la photo. Un titre trop long
@@ -124,12 +125,16 @@ se sert jamais de la date seule.
 - Le filtre **Titres suggérés** les rassemble, avec **Valider tous les titres suggérés**.
 - Les photos qui ont déjà un titre ne sont jamais touchées, et rien n'est écrit dans vos
   fichiers ni dans Lightroom.
+- Si vous **effacez** un titre, la photo redevient « sans titre » : un nouveau clic sur le bouton lui
+  propose de nouveau un titre.
 - Si une photo n'a rien de tout cela, l'application essaie son **nom de fichier**, à condition
   qu'il veuille dire quelque chose (« Pont-de-Québec.jpg » donne « Pont de Québec » ; « 0001.jpg »
   ou « IMG_1234.jpg » ne donnent rien). Avec le paramètre du club, les fichiers sont numérotés :
   cela ne sert donc qu'aux photos exportées autrement.
 - Si une photo n'a ni légende, ni mot-clé, ni lieu, ni nom parlant, elle reste sans titre : saisissez-le
   vous-même, ou ajoutez ces informations dans Lightroom puis refaites l'export.
+
+![Carte « Photos », filtre « Titres suggérés » : trois photos avec un titre proposé, l'étiquette « Titre suggéré » et le bouton « Valider »](captures/app-titres-suggeres.png)
 
 ## Retirer un projet de la liste de l'accueil
 

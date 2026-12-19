@@ -10,6 +10,7 @@ photos dans Adobe Lightroom Classic. Elle est gratuite et son code est libre (GP
 
 - **Page titre**, avec le titre du diaporama et le nom de l'auteur.
 - **Titre de chaque photo**, lu dans les fichiers exportés de Lightroom ou saisi dans l'application.
+- **Auteur par défaut**, à inscrire une seule fois dans les paramètres.
 - **Page de fin** facultative, avec un texte et le crédit de la musique.
 - **Volume ajusté** automatiquement, pour que toutes les vidéos du club sonnent aussi fort.
 - **Vos originaux ne sont jamais modifiés**, ni les photos ni la musique.

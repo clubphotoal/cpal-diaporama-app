@@ -31,6 +31,8 @@ Mac : `mac-dmg-glisser`, `mac-non-ouvert`,
 Windows : `win-installateur-termine`. Lightroom : `lr-menu-parametre-predefini`,
 `lr-fichier-parametre-enregistre`, `lr-importer-parametre`, `lr-collection-selectionnee`
 (vignettes floutées), `lr-export-dossier-destination` (liste de fichiers floutée). Application : `app-enregistrer-parametre`
-et les captures `app-*`, prises dans un navigateur avec les données fictives (`npm run dev`).
+et les captures `app-*`, prises dans un navigateur avec les données fictives (`npm run dev`). Refaites pour la 1.2.0-beta.1
+(sauf `app-enregistrer-parametre`) ; dans `app-a-propos` et `app-mise-a-jour`, les numéros de
+version et les notes fictifs ont été remplacés par des exemples réalistes.
 
 Les originaux non floutés ne sont pas dans le dépôt.
