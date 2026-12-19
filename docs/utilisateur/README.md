@@ -13,5 +13,6 @@ Pour transformer une collection Lightroom Classic en vidéo, dans l'ordre :
    Lightroom à la vidéo terminée, à refaire pour chaque diaporama.
 4. [**Le son**](le-son.md) : le volume est ajusté automatiquement au niveau du club ; les
    avertissements possibles et la vérification de vidéos déjà produites.
-5. [**Les mises à jour**](mises-a-jour.md) : la vérification automatique (facultative), les versions
+5. [**Les paramètres**](parametres.md) : l'auteur par défaut, à inscrire une seule fois.
+6. [**Les mises à jour**](mises-a-jour.md) : la vérification automatique (facultative), les versions
    stables et bêtas, et ce qui est envoyé sur Internet.

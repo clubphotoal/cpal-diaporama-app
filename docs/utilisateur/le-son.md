@@ -42,13 +42,15 @@ Le niveau est aussi inscrit dans le fichier vidéo lui-même, ce qui permet de l
 
 Par exemple avant une projection :
 
-1. Cliquez sur l'engrenage (**Paramètres**) en haut à droite de la fenêtre.
+1. Cliquez sur l'engrenage ([**Paramètres**](parametres.md)) en haut à droite de la fenêtre.
 2. Dans la section **Niveau sonore**, cliquez sur **Vérifier le son de vidéos…** : une fenêtre
    de sélection s'ouvre.
 3. Choisissez une ou plusieurs vidéos (MP4, MOV, M4V, MKV ou AVI), puis validez.
 4. Une phrase s'affiche pour chaque vidéo : « Conforme au niveau du club. », ou les problèmes
    trouvés (marqués ▲). Une vidéo produite avant l'ajout de cette fonction est mesurée
    directement (« Produite avant le contrôle du son… »).
+
+![Fenêtre « Paramètres » après la vérification de trois vidéos : deux sont conformes, une est signalée par ▲ comme un peu moins forte](captures/app-verifier-son.png)
 
 Le bouton **Annuler** arrête la vérification. Rien n'est enregistré ni modifié : les vidéos sont
 seulement lues, et les résultats disparaissent quand vous fermez la fenêtre.

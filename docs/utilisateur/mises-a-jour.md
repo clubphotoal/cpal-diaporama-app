@@ -13,22 +13,41 @@ Trois choix, aucun présélectionné :
 - **Oui, y compris les bêtas** : les versions d'essai, proposées avant les stables. Elles peuvent
   contenir des défauts.
 
-Tant que vous n'avez pas répondu, aucune vérification automatique n'est faite. Vous pouvez changer d'avis à tout
-moment dans la fenêtre « À propos ».
+![Fenêtre « Vérifier les mises à jour une fois par jour ? » avec trois boutons : « Non », « Oui, versions stables » et « Oui, y compris les bêtas »](captures/app-question-mises-a-jour.png)
+
+Tant que vous n'avez pas répondu, aucune vérification automatique n'est faite. Vous pouvez changer
+d'avis à tout moment dans la fenêtre « À propos ».
+
+## Vérifier à la demande, ou changer d'avis
+
+Cliquez sur le bouton **i** (**À propos**) en haut à droite de la fenêtre :
+
+- **Vérifier les mises à jour** cherche tout de suite une nouvelle version, sans ouvrir votre
+  navigateur ;
+- **Désactivées**, **Stables** ou **Bêtas** change votre choix pour les vérifications automatiques.
+
+![Fenêtre « À propos de CPAL Diaporama » : la version, le bouton « Vérifier les mises à jour » et le choix « Désactivées », « Stables » ou « Bêtas »](captures/app-a-propos.png)
+
+Le bouton fonctionne même si vous avez répondu **Non** : l'application fait alors une seule
+vérification, parmi les bêtas si votre version est une bêta, parmi les stables sinon. Attendez
+60 secondes entre deux vérifications.
+
+| Message | Ce qu'il veut dire |
+|---|---|
+| « Aucune mise à jour : vous avez la version la plus récente… » | Rien à faire. |
+| « Aucune version n'a été trouvée sur GitHub pour le moment. » | Aucune version n'est encore publiée pour votre choix (par exemple, pas encore de version stable). |
+| « Impossible de vérifier les mises à jour pour le moment. » | Vérifiez votre connexion Internet, puis réessayez plus tard. |
+| « Une vérification vient d'avoir lieu. » | Patientez une minute. |
 
 ## Ce qui est envoyé
 
-Au plus **une fois par jour**, l'application télécharge un petit fichier public depuis github.com
-(une seule requête HTTPS). Elle n'envoie ni nom, ni compte, ni identifiant, ni information sur vos
-photos ou vos vidéos. GitHub voit cependant votre adresse IP et l'en-tête standard du client, comme
-pour toute visite d'un site.
+Au plus **une fois par jour**, ou quand vous cliquez sur **Vérifier les mises à jour**, l'application
+télécharge un petit fichier public depuis github.com (une seule requête HTTPS). Elle n'envoie ni nom,
+ni compte, ni identifiant, ni information sur vos photos ou vos vidéos. GitHub voit cependant votre
+adresse IP et l'en-tête standard du client, comme pour toute visite d'un site.
 
 Si la requête échoue (pas de réseau, par exemple), l'application n'insiste pas : elle réessaie
-seulement au créneau suivant, le lendemain. Le bouton **Vérifier les mises à jour** permet une
-vérification à la demande, avec une attente minimale de 60 secondes entre deux vérifications. Il
-fonctionne même si vous avez répondu **Non** : l'application fait alors une seule vérification, dans
-le canal de la version installée (bêta si vous avez une bêta, stable sinon), et vous propose la mise
-à jour s'il y en a une.
+seulement au créneau suivant, le lendemain.
 
 ## Quand une version est disponible
 
@@ -40,6 +59,8 @@ d'essai, et les notes de la version (en texte simple). Trois choix :
 - **Plus tard** : la question revient à la prochaine vérification ;
 - **Ignorer cette version** : elle n'est plus proposée automatiquement (le bouton manuel peut
   encore la montrer).
+
+![Fenêtre « Mise à jour disponible » : le numéro de la version, l'étiquette « Bêta », les nouveautés et les boutons « Ignorer cette version », « Plus tard » et « Installer maintenant »](captures/app-mise-a-jour.png)
 
 Sous Windows, l'installation se fait sans questions. Sous Mac, l'application n'est pas signée par
 Apple : macOS peut redemander certaines autorisations après une mise à jour.
