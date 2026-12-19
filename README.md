@@ -36,7 +36,7 @@ Il n'y a pas d'installateur pour Linux, mais l'application s'y compile pour le d
 
 ## Limites connues
 
-- **Version d'essai.** La version actuelle est la 1.1.0-beta.3 : des défauts sont possibles.
+- **Version d'essai.** La version actuelle est la 1.2.0-beta.1 : des défauts sont possibles.
 - **Application non signée.** Le club n'a pas de budget pour les certificats d'Apple et de Windows.
   Les deux systèmes affichent donc un avertissement au premier lancement.
 - **Photos JPEG seulement.** Le paramètre d'export fourni est fait pour Lightroom Classic ; d'autres
@@ -45,13 +45,26 @@ Il n'y a pas d'installateur pour Linux, mais l'application s'y compile pour le d
 
 ## Internet et vie privée
 
-L'application n'envoie rien et ne charge rien depuis Internet : vos photos, votre musique et vos
-vidéos restent sur votre ordinateur. Internet sert seulement dans deux cas :
+Vos photos, votre musique et vos vidéos restent sur votre ordinateur. L'application ne charge rien
+depuis Internet et n'envoie aucune donnée vous concernant. Internet sert seulement dans trois cas :
 
 - sous Windows, l'**installateur** télécharge WebView2, un composant d'affichage de Microsoft, s'il
   est absent de l'ordinateur ;
-- le bouton **Vérifier les mises à jour** ouvre la page des versions dans votre navigateur.
-  L'application ne cherche jamais de mise à jour d'elle-même.
+- les **mises à jour automatiques**, seulement si vous les acceptez (voir ci-dessous) ;
+- le bouton **Vérifier les mises à jour** de la fenêtre « À propos » : tant que vous n'avez pas
+  accepté les mises à jour automatiques, il ouvre la page des versions dans votre navigateur.
+
+### Mises à jour automatiques
+
+Au premier lancement, l'application vous pose la question une fois : « Vérifier les mises à jour
+une fois par jour ? » Aucun choix n'est présélectionné : **Non**, **Oui, versions stables** ou
+**Oui, y compris les bêtas**. Tant que vous n'avez pas répondu, rien n'est envoyé.
+
+Si vous acceptez, l'application télécharge, au plus une fois par jour, un petit fichier public
+(une requête HTTPS vers github.com, sans identifiant ni compte). GitHub voit votre adresse IP et
+l'en-tête standard du client. Rien d'autre n'est transmis. Aucune mise à jour n'est installée sans
+votre confirmation, et l'installation redémarre l'application. Détails :
+[mises à jour](docs/utilisateur/mises-a-jour.md).
 
 ## Signaler un problème
 

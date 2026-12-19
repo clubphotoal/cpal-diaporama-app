@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capacités minimales de la fenêtre principale : pas de fs/http/shell/updater/store (D-03). Les fenêtres de choix de dossier, de musique et d'enregistrement passent par le greffon dialog (open, save). Ouvrir ou révéler un fichier passe par des commandes Rust dédiées (open_file, reveal_file, open_logs, open_releases, open_link) qui appellent l'API Rust du greffon opener, jamais par une permission opener:* côté interface. core:default couvre les événements (render-progress, folder-dropped) ; le dépôt de dossier est filtré côté Rust.",
+  "description": "Capacités minimales de la fenêtre principale : pas de fs/http/shell/updater/store (D-03) ; les mises à jour (greffon updater) sont pilotées côté Rust seulement (commandes update_status, set_update_mode, check_update, skip_update, install_update, restart_app), sans permission updater:*. Les fenêtres de choix de dossier, de musique et d'enregistrement passent par le greffon dialog (open, save). Ouvrir ou révéler un fichier passe par des commandes Rust dédiées (open_file, reveal_file, open_logs, open_releases, open_link) qui appellent l'API Rust du greffon opener, jamais par une permission opener:* côté interface. core:default couvre les événements (render-progress, folder-dropped) ; le dépôt de dossier est filtré côté Rust.",
   "windows": ["main"],
   "permissions": [
     "core:default",

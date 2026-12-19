@@ -1,0 +1,97 @@
+name: Canaux de mise à jour
+
+# Tient à jour le canal bêta : une release technique « canal-beta » dont le seul fichier utile,
+# beta.json, est une copie du manifeste.json de la version la plus récente (bêta OU stable) ;
+# l'application en mode « bêtas » lit ce fichier, jamais l'API de GitHub. Le canal stable est
+# simplement releases/latest/download/manifeste.json (la dernière release non pré-version).
+#
+# Retirer une bêta défectueuse : lancer à la main avec l'étiquette d'une release saine et « forcer »
+# (beta.json est remplacé sans comparaison ; voir CONTRIBUTING.md).
+#
+# Déclenché à la publication d'une release (le brouillon créé par release.yml, relu puis publié à
+# la main), ou à la main avec une étiquette. L'étiquette « canal-beta » ne commence pas par « v » :
+# elle ne relance ni ce workflow ni release.yml. Aucun build ici.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      etiquette:
+        description: "Étiquette d'une release publiée (vX.Y.Z ou vX.Y.Z-beta.N)"
+        required: true
+        type: string
+      forcer:
+        description: "Remplacer beta.json sans comparer les versions (retirer une bêta défectueuse : indiquer l'étiquette de la version à republier dans le canal)"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: canaux
+  cancel-in-progress: false
+
+jobs:
+  beta:
+    name: Mettre à jour beta.json
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      TAG: ${{ github.event.release.tag_name || inputs.etiquette }}
+      FORCER: ${{ inputs.forcer && 'oui' || 'non' }}
+    steps:
+      - name: "Récupérer le code (branche par défaut, scripts à jour)"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Comparer et remplacer beta.json si la version est plus récente
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Les étiquettes qui ne commencent pas par « v » (dont canal-beta) sont ignorées.
+          case "$TAG" in
+            v*) ;;
+            *) echo "Étiquette « $TAG » ignorée (pas vX.Y.Z)."; exit 0 ;;
+          esac
+          VER=${TAG#v}
+          NEW_KEY=$(tools/cle-version.sh "$VER")
+
+          mkdir -p w
+          gh release download "$TAG" --repo "$REPO" --pattern manifeste.json --dir w/nouveau \
+            || { echo "::error::manifeste.json absent de la release $TAG"; exit 1; }
+          [ "$(jq -r .version w/nouveau/manifeste.json)" = "$VER" ] \
+            || { echo "::error::manifeste.json ne correspond pas à $TAG"; exit 1; }
+          jq -e '.platforms["windows-x86_64"].url and .platforms["darwin-aarch64"].url' w/nouveau/manifeste.json >/dev/null \
+            || { echo "::error::manifeste.json de $TAG incomplet (windows-x86_64 et darwin-aarch64 requis)"; exit 1; }
+
+          # Release technique : créée une fois, sur le commit de la première release traitée.
+          if ! gh release view canal-beta --repo "$REPO" >/dev/null 2>&1; then
+            SHA=$(gh api "repos/$REPO/commits/$TAG" --jq .sha)
+            gh release create canal-beta --repo "$REPO" --target "$SHA" --prerelease --latest=false \
+              --title "Canal bêta (technique, ne pas télécharger)" \
+              --notes "Release technique : contient beta.json, lu par l'application pour le canal bêta. Ne rien télécharger ici ; les versions sont dans les releases vX.Y.Z."
+          fi
+
+          if gh release download canal-beta --repo "$REPO" --pattern beta.json --dir w/actuel 2>/dev/null; then
+            CUR=$(jq -r .version w/actuel/beta.json)
+            CUR_KEY=$(tools/cle-version.sh "$CUR")
+            echo "beta.json actuel : $CUR ; version publiée : $VER"
+            if [ "$FORCER" = "oui" ]; then
+              echo "Remplacement forcé : $CUR devient $VER, sans comparaison."
+            elif ! [[ "$CUR_KEY" < "$NEW_KEY" ]]; then
+              echo "beta.json contient déjà $CUR (au moins aussi récent) : rien à faire."
+              exit 0
+            fi
+          else
+            echo "Pas encore de beta.json."
+          fi
+
+          cp w/nouveau/manifeste.json w/beta.json
+          gh release upload canal-beta w/beta.json --repo "$REPO" --clobber
+          echo "beta.json remplacé par $VER"

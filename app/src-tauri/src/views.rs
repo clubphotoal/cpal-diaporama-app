@@ -9,6 +9,8 @@ use diaporama_core::photos::PhotoItem;
 use diaporama_core::project::{CreditsSource, Presentation, Project, Slideshow};
 use serde::Serialize;
 
+use crate::updates::UpdateMode;
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct PhotoView {
     pub file: String,
@@ -329,4 +331,34 @@ mod tests {
         assert_eq!(json["message"], "x");
         assert!(json["output"].is_null());
     }
+}
+
+/// Mise à jour trouvée (miroir de `UpdateInfo` dans `types.ts`). Les notes sont du texte brut.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct UpdateInfo {
+    pub version: String,
+    pub prerelease: bool,
+    pub notes: String,
+    pub date: Option<String>,
+}
+
+/// État des mises à jour (miroir de `UpdateStatus`).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct UpdateStatus {
+    pub supported: bool,
+    pub mode: UpdateMode,
+    pub current_version: String,
+    pub last_check: Option<u64>,
+    pub available: Option<UpdateInfo>,
+    /// Installée : il ne reste qu'à redémarrer (`available` décrit alors la version installée).
+    pub restart_required: bool,
+}
+
+/// Événement `update://progress` (miroir de `UpdateProgress`).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct UpdateProgress {
+    /// `download`, `install` ou `done`.
+    pub phase: &'static str,
+    pub downloaded: u64,
+    pub total: Option<u64>,
 }

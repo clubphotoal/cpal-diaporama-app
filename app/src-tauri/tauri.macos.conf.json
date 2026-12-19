@@ -4,6 +4,7 @@
     "active": true,
     "targets": ["app", "dmg"],
     "category": "Photography",
+    "createUpdaterArtifacts": true,
     "externalBin": ["binaries/ffmpeg", "binaries/ffprobe"],
     "resources": {
       "binaries/FFMPEG-LICENSE.txt": "FFMPEG-LICENSE.txt",

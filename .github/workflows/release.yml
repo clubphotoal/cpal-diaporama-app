@@ -7,7 +7,10 @@ name: Release
 # versions -> (macOS : DMG universel, ffmpeg compilé) et (Windows : NSIS,
 # ffmpeg compilé en croisé sur Linux) en parallèle, chacun avec un test de fumée (rendu réel par diaporama-cli avec le
 # ffmpeg embarqué, sur des données générées) -> release en BROUILLON et PRÉ-VERSION, relue puis
-# publiée à la main. v1 sans signature de code (plan D-37) : ni Apple Developer, ni certificat
+# publiée à la main. Mises à jour automatiques : chaque build est aussi signé (minisign, clé
+# TAURI_SIGNING_PRIVATE_KEY ; clé publique dans tauri.conf.json, plugins.updater.pubkey) et la
+# release contient manifeste.json (lu par l'application), que canaux.yml recopie ensuite dans le
+# canal bêta. v1 sans signature de code (plan D-37) : ni Apple Developer, ni certificat
 # Windows ; signature « ad hoc » macOS seulement.
 #
 # Actions épinglées par SHA de commit (le commentaire donne la version). Mise à jour : retrouver
@@ -61,7 +64,7 @@ jobs:
           set -euo pipefail
           REQUIRED='["Rust (Linux)","Rust (macOS)","Rust (Windows)","Frontend (Svelte)","cargo deny","shellcheck","Configuration de packaging"]'
           # Fichiers que la CI n'exécute pas : les changer ne change pas le code testé.
-          UNTESTED='^(\.github/actions/|\.github/workflows/release\.yml$|docs/|prototype/|[^/]*\.md$)'
+          UNTESTED='^(\.github/actions/|\.github/workflows/(release|canaux)\.yml$|docs/|prototype/|[^/]*\.md$)'
           RUNS=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?status=success&event=workflow_dispatch&per_page=50" \
             --jq '.workflow_runs[] | "\(.id) \(.head_sha)"')
           while read -r id run_sha; do
@@ -93,6 +96,70 @@ jobs:
     steps:
       - name: Récupérer le code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Les mises à jour sont signées : sans clé publique dans l'application ou sans clé privée
+      # ici, les installateurs seraient impossibles à mettre à jour. Échec tout de suite.
+      - name: Clé de signature des mises à jour (publique et privée)
+        shell: bash
+        env:
+          SIGN_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          PUB=$(node -p "((require('./app/src-tauri/tauri.conf.json').plugins || {}).updater || {}).pubkey || ''")
+          if [ -z "$PUB" ]; then
+            echo "::error::Clé publique vide (app/src-tauri/tauri.conf.json, plugins.updater.pubkey). Créer la paire avec « npm run tauri signer generate » dans app/ et y coller la clé publique."
+            exit 1
+          fi
+          if [ -z "$SIGN_KEY" ]; then
+            echo "::error::Secret TAURI_SIGNING_PRIVATE_KEY absent (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+          echo "Clé publique présente, clé privée présente."
+
+      # Essai de signature à blanc : détecte tout de suite un mot de passe manquant ou faux et une
+      # paire publique/privée qui ne concordent pas (sinon l'échec n'arriverait qu'après les
+      # builds macOS/Windows, ou chez les usagers, à l'installation).
+      - name: Installer Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Signature à blanc (clé privée, mot de passe, concordance avec la clé publique)
+        shell: bash
+        working-directory: app
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts
+          TMP=$(mktemp -d)
+          echo "essai de signature" > "$TMP/essai.txt"
+          if ! npx tauri signer sign "$TMP/essai.txt" >/dev/null 2>"$TMP/erreur.txt"; then
+            echo "::error::Signature impossible : clé privée invalide ou secret TAURI_SIGNING_PRIVATE_KEY_PASSWORD absent ou faux."
+            exit 1
+          fi
+          [ -s "$TMP/essai.txt.sig" ] || { echo "::error::Aucune signature produite."; exit 1; }
+          SIG_FILE="$TMP/essai.txt.sig" node -e '
+            const fs = require("fs");
+            const dec = (b64) => Buffer.from(b64.trim(), "base64").toString("utf8").split("\n");
+            const pub = require("./src-tauri/tauri.conf.json").plugins.updater.pubkey;
+            const pubLines = dec(pub);
+            const sigLines = dec(fs.readFileSync(process.env.SIG_FILE, "utf8"));
+            if (!pubLines[0].startsWith("untrusted comment: minisign public key")) {
+              console.log("::error::La clé publique de tauri.conf.json doit être le contenu base64 du fichier .pub (pas son contenu décodé).");
+              process.exit(1);
+            }
+            const id = (line) => Buffer.from(line, "base64").subarray(2, 10).toString("hex");
+            if (id(pubLines[1]) !== id(sigLines[1])) {
+              console.log("::error::La clé privée ne correspond pas à la clé publique de tauri.conf.json (identifiants de clé différents).");
+              process.exit(1);
+            }
+            console.log("Paire de clés concordante.");
+          '
+          rm -rf "$TMP"
 
       - name: Version du workspace, de Tauri, de package.json et de l'étiquette
         id: v
@@ -186,9 +253,24 @@ jobs:
         working-directory: app
         run: npm ci
 
-      - name: tauri build (DMG universel, signature ad hoc)
+      - name: tauri build (DMG universel, signature ad hoc, mises à jour signées)
         working-directory: app
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: npx tauri build --target universal-apple-darwin -- --locked
+
+      # Archive de mise à jour (bundle universel : une seule pour arm64 et x86_64) et sa signature.
+      - name: Archive de mise à jour macOS (.app.tar.gz et .sig)
+        run: |
+          set -euo pipefail
+          B=target/universal-apple-darwin/release/bundle/macos
+          ls -l "$B"
+          TGZ=$(find "$B" -name '*.app.tar.gz' | head -n1)
+          [ -n "$TGZ" ] && [ -s "$TGZ.sig" ] || { echo "::error::.app.tar.gz ou .sig absent de $B (createUpdaterArtifacts ?)"; exit 1; }
+          mkdir -p dist
+          cp "$TGZ" "dist/CPAL-Diaporama-$VERSION-macOS.app.tar.gz"
+          cp "$TGZ.sig" "dist/CPAL-Diaporama-$VERSION-macOS.app.tar.gz.sig"
 
       - name: Contrôler le DMG
         run: |
@@ -238,7 +320,10 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: macos-dmg
-          path: dist/*.dmg
+          path: |
+            dist/*.dmg
+            dist/*.app.tar.gz
+            dist/*.app.tar.gz.sig
           if-no-files-found: error
 
       - name: Publier les sources ffmpeg/x264
@@ -362,16 +447,21 @@ jobs:
         working-directory: app
         run: npm ci
 
-      - name: tauri build (NSIS)
+      - name: tauri build (NSIS, mises à jour signées)
         working-directory: app
         shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           npx tauri build -- --locked
           SRC=$(find ../target/release/bundle/nsis -iname '*-setup.exe' | head -n1)
           [ -n "$SRC" ] || { echo "::error::Aucun setup.exe produit"; exit 1; }
           mkdir -p ../dist
+          [ -s "$SRC.sig" ] || { echo "::error::$SRC.sig absent (createUpdaterArtifacts ?)"; exit 1; }
           cp "$SRC" "../dist/CPAL-Diaporama-$VERSION-Windows-x64-setup.exe"
+          cp "$SRC.sig" "../dist/CPAL-Diaporama-$VERSION-Windows-x64-setup.exe.sig"
 
       - name: Installer silencieusement (sans droits d'administrateur) et contrôler
         shell: pwsh
@@ -402,7 +492,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-setup
-          path: dist/*-setup.exe
+          path: |
+            dist/*-setup.exe
+            dist/*-setup.exe.sig
           if-no-files-found: error
 
   publish:
@@ -453,12 +545,24 @@ jobs:
           ls -l dist
           test -f "dist/CPAL-Diaporama-$VERSION-macOS.dmg"
           test -f "dist/CPAL-Diaporama-$VERSION-Windows-x64-setup.exe"
+          for f in "macOS.app.tar.gz" "macOS.app.tar.gz.sig" "Windows-x64-setup.exe.sig"; do
+            test -s "dist/CPAL-Diaporama-$VERSION-$f"
+          done
+          # manifeste.json : lu par l'application (tauri-plugin-updater) ; URL vers cette release.
+          tools/manifeste-maj.sh --version "$VERSION" --tag "$TAG" --depot "$GITHUB_REPOSITORY" \
+            --sig-macos "dist/CPAL-Diaporama-$VERSION-macOS.app.tar.gz.sig" \
+            --sig-windows "dist/CPAL-Diaporama-$VERSION-Windows-x64-setup.exe.sig" \
+            --notes "CPAL Diaporama $VERSION : https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG" \
+            --sortie dist/manifeste.json
+          cat dist/manifeste.json
           # Liste blanche : tout autre fichier fait échouer la publication (rien d'inattendu,
           # comme un binaire ffmpeg isolé, ne doit devenir un fichier de la release).
           unexpected=0
           for f in dist/*; do
             case "${f#dist/}" in
               "CPAL-Diaporama-$VERSION-macOS.dmg" | "CPAL-Diaporama-$VERSION-Windows-x64-setup.exe" | \
+              "CPAL-Diaporama-$VERSION-macOS.app.tar.gz" | "CPAL-Diaporama-$VERSION-macOS.app.tar.gz.sig" | \
+              "CPAL-Diaporama-$VERSION-Windows-x64-setup.exe.sig" | manifeste.json | \
               CPAL-Diaporama.lrtemplate | NOTICE.md | \
               ffmpeg-*.tar.xz | x264-*.tar.bz2 | ffmpeg-macos-build.sh | ffmpeg-macos-versions.env | \
               ffmpeg-windows-build.sh | SOURCES-WINDOWS.txt) ;;
@@ -492,6 +596,10 @@ jobs:
             L'application sait aussi l'installer elle-même ; renommer ce fichier
             \`CPAL Diaporama.lrtemplate\` pour une copie manuelle.
           - Vérification : \`SHA256SUMS\` (empreintes SHA-256 de tous les fichiers).
+          - **Mises à jour** : l'application peut se mettre à jour elle-même, seulement si vous
+            l'avez accepté (réglage dans « À propos »), après confirmation, versions stables ou
+            bêtas au choix. Les fichiers \`manifeste.json\`, \`*.sig\` et \`*.app.tar.gz\` joints
+            servent à cela : inutile de les télécharger à la main.
 
           ## Licences et sources (GPL)
 

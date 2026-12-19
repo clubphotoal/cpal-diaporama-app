@@ -153,6 +153,27 @@ describe("api.tauri", () => {
     expect(listen.mock.calls[0][0]).toBe("sound://progress");
   });
 
+  it("les mises à jour : commandes en snake_case, événement update://progress", async () => {
+    invoke.mockResolvedValue(null);
+    await tauriApi.updateStatus();
+    await tauriApi.setUpdateMode("beta");
+    await tauriApi.checkUpdate(true);
+    await tauriApi.skipUpdate("1.3.0");
+    await tauriApi.installUpdate();
+    await tauriApi.restartApp();
+    expect(invoke.mock.calls).toEqual([
+      ["update_status", undefined],
+      ["set_update_mode", { mode: "beta" }],
+      ["check_update", { manual: true }],
+      ["skip_update", { version: "1.3.0" }],
+      ["install_update", undefined],
+      ["restart_app", undefined],
+    ]);
+    listen.mockResolvedValue(() => {});
+    await tauriApi.onUpdateProgress(() => {});
+    expect(listen.mock.calls[0][0]).toBe("update://progress");
+  });
+
   it("donne une URL d'asset pour les fichiers du cache", () => {
     expect(tauriApi.mediaUrl("/c/a b.mp4")).toBe("asset://localhost/%2Fc%2Fa%20b.mp4");
   });

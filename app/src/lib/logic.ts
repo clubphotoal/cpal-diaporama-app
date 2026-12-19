@@ -15,6 +15,9 @@ import type {
   Presentation,
   Slideshow,
   SoundReport,
+  UpdateMode,
+  UpdateProgress,
+  UpdateStatus,
 } from "./types";
 
 // ---------------------------------------------------------------------------------------------
@@ -627,3 +630,49 @@ export function preventionAnomalies(sound: Pick<MusicSound, "anomalies"> | null)
 
 /** Statut de la ligne « Son » de l'écran de fin : vrai si aucune anomalie. */
 export const soundIsOk = (report: Pick<SoundReport, "anomalies">): boolean => report.anomalies.length === 0;
+
+// ---------------------------------------------------------------------------------------------
+// Mises à jour
+
+export const UPDATE_MODE_LABELS: Record<Exclude<UpdateMode, "ask">, string> = {
+  off: "Désactivées",
+  stable: "Stables",
+  beta: "Bêtas",
+};
+
+/** Vérification automatique ~15 s après le démarrage, seulement si l'usager a choisi stable/bêta. */
+export const UPDATE_CHECK_DELAY_MS = 15_000;
+
+/** Application restée ouverte : nouvelle vérification automatique toutes les 24 h (+ 1 min). */
+export const UPDATE_RECHECK_MS = 24 * 3600 * 1000 + 60_000;
+
+/** Vrai si l'usager a accepté les vérifications et que le système les permet (jamais en « ask »/« off »). */
+export function updatesEnabled(status: Pick<UpdateStatus, "supported" | "mode"> | null): boolean {
+  return !!status && status.supported && (status.mode === "stable" || status.mode === "beta");
+}
+
+/** La question du premier lancement : mode « ask » sur un système pris en charge. */
+export function shouldAskUpdateMode(status: Pick<UpdateStatus, "supported" | "mode"> | null): boolean {
+  return !!status && status.supported && status.mode === "ask";
+}
+
+/** Notes de version en texte brut : retours à la ligne normalisés, bornées (jamais de HTML interprété). */
+export function plainNotes(notes: string, max = 3000): string {
+  const text = notes.replace(/\r\n?/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  return text.length > max ? `${text.slice(0, max).trimEnd()}…` : text;
+}
+
+/** Pourcentage de téléchargement 0–100, ou `null` si la taille est inconnue. */
+export function updatePercent(p: Pick<UpdateProgress, "downloaded" | "total"> | null): number | null {
+  if (!p || p.total === null || p.total <= 0) return null;
+  return Math.min(100, Math.max(0, Math.round((p.downloaded / p.total) * 100)));
+}
+
+/** « Dernière vérification : aujourd'hui à 14 h 05 » ; « jamais » sans horodatage. */
+export function lastCheckLabel(seconds: number | null, now: Date = new Date()): string {
+  if (seconds === null) return "jamais";
+  const d = new Date(seconds * 1000);
+  const hm = `${d.getHours()} h ${String(d.getMinutes()).padStart(2, "0")}`;
+  const sameDay = d.toDateString() === now.toDateString();
+  return sameDay ? `aujourd'hui à ${hm}` : `le ${d.toLocaleDateString("fr-CA", { day: "numeric", month: "long", year: "numeric" })} à ${hm}`;
+}

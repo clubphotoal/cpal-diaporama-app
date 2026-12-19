@@ -245,4 +245,34 @@ export interface VideoResult {
   duration_s: number;
 }
 
+/** ← `settings.json` : `update_mode`. « ask » = pas encore choisi (aucune requête réseau). */
+export type UpdateMode = "ask" | "off" | "stable" | "beta";
+
+/** ← `views::UpdateInfo` : mise à jour trouvée par la dernière vérification. */
+export interface UpdateInfo {
+  version: string;
+  prerelease: boolean;
+  /** Notes de version en TEXTE BRUT (jamais de HTML). */
+  notes: string;
+  date: string | null;
+}
+
+/** ← `views::UpdateStatus` ; `last_check` en secondes Unix. */
+export interface UpdateStatus {
+  supported: boolean;
+  mode: UpdateMode;
+  current_version: string;
+  last_check: number | null;
+  available: UpdateInfo | null;
+  /** Installée : il ne reste qu'à redémarrer (`available` décrit alors la version installée). */
+  restart_required: boolean;
+}
+
+/** Événement `update://progress`. */
+export interface UpdateProgress {
+  phase: "download" | "install" | "done";
+  downloaded: number;
+  total: number | null;
+}
+
 export type Unlisten = () => void;

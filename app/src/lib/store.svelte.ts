@@ -33,6 +33,10 @@ import {
   sortedOrder,
   suggestedVideoName,
   suggestionMessage,
+  shouldAskUpdateMode,
+  UPDATE_CHECK_DELAY_MS,
+  UPDATE_RECHECK_MS,
+  updatesEnabled,
   swapNeighbour,
   timelineStats,
   suggestedSnapshot,
@@ -62,6 +66,9 @@ import type {
   MusicSound,
   SoundCheckProgress,
   SoundReport,
+  UpdateMode,
+  UpdateProgress,
+  UpdateStatus,
   VideoSoundCheck,
 } from "./types";
 
@@ -184,7 +191,26 @@ class AppState {
   soundCheckError = $state<string | null>(null);
   #soundSeq = 0;
 
+  // --- Mises à jour (accord de l'usager, canaux stable et bêta) ----------------------------
+  /** `null` tant que le backend n'a pas répondu. */
+  updateStatus = $state<UpdateStatus | null>(null);
+  /** Une vérification est en cours (automatique ou manuelle). */
+  updateChecking = $state(false);
+  /** La fenêtre de confirmation (version, notes, boutons) est ouverte. */
+  updateConfirmOpen = $state(false);
+  /** Fermée sans réponse : la question est reposée au prochain lancement, pas avant. */
+  updateQuestionDismissed = $state(false);
+  updateInstalling = $state(false);
+  updateProgress = $state<UpdateProgress | null>(null);
+  /** Installation terminée : il ne reste qu'à redémarrer (état du backend, jamais retéléchargé). */
+  updateReady = $derived(this.updateStatus?.restart_required ?? false);
+  updateError = $state<string | null>(null);
+
   // --- Dérivés -----------------------------------------------------------------------------
+  /** Question du premier lancement (mode « ask », système pris en charge). */
+  updateQuestionOpen = $derived(shouldAskUpdateMode(this.updateStatus) && !this.updateQuestionDismissed);
+  /** Mise à jour proposée par la dernière vérification. */
+  updateAvailable = $derived(this.updateStatus?.available ?? null);
   /** Photos retenues, dans l'ordre. */
   kept = $derived(included(this.photos));
   photoCount = $derived(this.kept.length);
@@ -222,7 +248,12 @@ class AppState {
     this.os === "macos" ? "le Finder" : this.os === "windows" ? "l'Explorateur" : "le gestionnaire de fichiers",
   );
   modalOpen = $derived(
-    this.aboutOpen || this.presetFileOpen || this.forgetTarget !== null || mockUi.dialog !== null,
+    this.aboutOpen ||
+    this.presetFileOpen ||
+    this.forgetTarget !== null ||
+    this.updateQuestionOpen ||
+    this.updateConfirmOpen ||
+    mockUi.dialog !== null,
   );
 
   // --- Minuteries internes -----------------------------------------------------------------
@@ -238,6 +269,9 @@ class AppState {
   /** Numéro de la dernière demande d'ouverture de dossier : les réponses plus anciennes sont périmées. */
   #openSeq = 0;
   #unlisten: Array<() => void> = [];
+  #updateTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Le canal a changé pendant une vérification : on revérifie la nouvelle une fois celle-ci finie. */
+  #recheckUpdates = false;
   /** Une demande de création est en cours (fenêtre d'enregistrement ouverte, rendu pas encore parti). */
   #creating = false;
 
@@ -261,15 +295,179 @@ class AppState {
       this.#unlisten.push(await api.onSoundProgress((p) => (this.soundCheckProgress = p)));
       this.#unlisten.push(await api.onFolderDropped((path) => void this.openFolder(path, true)));
       this.#unlisten.push(await api.onFolderDropRefused((message) => this.toast(message)));
+      this.#unlisten.push(await api.onUpdateProgress((p) => this.#onUpdateProgress(p)));
+    } catch (e) {
+      this.#fail(e);
+    }
+    // Aucune requête réseau ici : l'état vient du backend, la vérification part 15 s plus tard
+    // et seulement si l'usager a choisi « stable » ou « bêta ».
+    this.updateStatus = await api.updateStatus().catch(() => null);
+    this.#scheduleUpdateCheck();
+  }
+
+  destroy(): void {
+    if (this.#updateTimer) clearTimeout(this.#updateTimer);
+    this.#updateTimer = null;
+    this.#unlisten.forEach((u) => u());
+    this.#unlisten = [];
+    this.#stopPlay();
+  }
+
+  // =========================================================================================
+  // Mises à jour
+
+  #scheduleUpdateCheck(delay = UPDATE_CHECK_DELAY_MS): void {
+    if (this.#updateTimer) clearTimeout(this.#updateTimer);
+    this.#updateTimer = null;
+    if (!updatesEnabled(this.updateStatus)) return;
+    this.#updateTimer = setTimeout(() => {
+      this.#updateTimer = null;
+      // Jamais pendant un rendu ni pendant une installation : on réessaie dans une minute
+      // (sans réseau : le backend impose de toute façon ses 24 h).
+      if (this.rendering || this.updateInstalling) {
+        this.#scheduleUpdateCheck(60_000);
+        return;
+      }
+      void this.checkUpdates(false);
+      // Application ouverte plusieurs jours : une vérification par jour (le backend garde le dernier mot).
+      this.#scheduleUpdateCheck(UPDATE_RECHECK_MS);
+    }, delay);
+  }
+
+  /** Réponse à la question du premier lancement, ou sélecteur de « À propos ». */
+  async setUpdateMode(mode: UpdateMode): Promise<void> {
+    if (mode === "ask") return;
+    try {
+      this.updateStatus = await api.setUpdateMode(mode);
+    } catch (e) {
+      // Le mode n'a pas changé : on force le rafraîchissement pour que les radios redeviennent exactes.
+      if (this.updateStatus) this.updateStatus = { ...this.updateStatus };
+      this.#fail(e);
+      return;
+    }
+    this.updateError = null;
+    this.announce(
+      mode === "off"
+        ? "Mises à jour désactivées."
+        : mode === "stable"
+          ? "Mises à jour : versions stables."
+          : "Mises à jour : versions stables et bêtas. Les bêtas sont des versions d'essai qui peuvent contenir des erreurs.",
+    );
+    // L'usager vient d'accepter : première vérification tout de suite (le backend limite à 24 h).
+    if (!updatesEnabled(this.updateStatus)) this.#scheduleUpdateCheck();
+    else if (this.updateChecking) this.#recheckUpdates = true;
+    else void this.checkUpdates(false);
+  }
+
+  /** « Plus tard » sur la question : rien n'est enregistré, elle revient au prochain lancement. */
+  dismissUpdateQuestion(): void {
+    this.updateQuestionDismissed = true;
+  }
+
+  /**
+   * Vérification. Automatique : silencieuse, respecte les 24 h du backend. Manuelle (bouton de
+   * « À propos ») : réponse visible ; en mode « ask »/« off », ouvre la page des versions.
+   */
+  async checkUpdates(manual: boolean): Promise<void> {
+    if (this.updateChecking || this.updateInstalling) return;
+    if (!updatesEnabled(this.updateStatus)) {
+      if (manual) await api.openReleases().catch((e) => this.toast(errorMessage(e)));
+      return;
+    }
+    if (!manual && this.rendering) return;
+    this.updateChecking = true;
+    this.updateError = null;
+    try {
+      const before = this.updateStatus?.available?.version ?? null;
+      this.updateStatus = await api.checkUpdate(manual);
+      const found = this.updateStatus.available;
+      if (found && (manual || found.version !== before)) {
+        this.announce(
+          `Mise à jour disponible : version ${found.version}${found.prerelease ? " (bêta)" : ""}.`,
+        );
+        if (manual) this.updateConfirmOpen = true;
+      } else if (manual) {
+        this.toast(`Aucune mise à jour : vous avez la version la plus récente (${this.updateStatus.current_version}).`);
+      }
+    } catch (e) {
+      // Échec : jamais de nouvelle tentative avant le créneau suivant (décidé par le backend).
+      const message = errorMessage(e);
+      if (manual) {
+        this.updateError = message;
+        this.toast(message);
+      }
+    } finally {
+      this.updateChecking = false;
+      if (this.#recheckUpdates) {
+        this.#recheckUpdates = false;
+        void this.checkUpdates(false);
+      }
+    }
+  }
+
+  openUpdateConfirm(): void {
+    if (!this.updateAvailable) return;
+    this.updateError = null;
+    this.updateConfirmOpen = true;
+  }
+
+  /** « Plus tard » : la mise à jour reste proposée dans le bandeau. Sans effet pendant l'installation. */
+  closeUpdateConfirm(): void {
+    if (this.updateInstalling) return;
+    this.updateConfirmOpen = false;
+    this.updateProgress = null;
+    this.updateError = null;
+  }
+
+  async skipUpdate(): Promise<void> {
+    const found = this.updateAvailable;
+    if (!found || this.updateInstalling) return;
+    try {
+      this.updateStatus = await api.skipUpdate(found.version);
+      this.updateConfirmOpen = false;
+      this.announce(`Version ${found.version} ignorée.`);
     } catch (e) {
       this.#fail(e);
     }
   }
 
-  destroy(): void {
-    this.#unlisten.forEach((u) => u());
-    this.#unlisten = [];
-    this.#stopPlay();
+  async installUpdate(): Promise<void> {
+    if (!this.updateAvailable || this.updateInstalling || this.updateReady) return;
+    if (this.rendering || this.#creating) {
+      this.updateError = "Une vidéo est en cours de création : attendez la fin, puis réessayez.";
+      this.announce(this.updateError);
+      return;
+    }
+    this.updateInstalling = true;
+    this.updateError = null;
+    this.updateProgress = { phase: "download", downloaded: 0, total: null };
+    this.announce("Téléchargement de la mise à jour.");
+    try {
+      await api.installUpdate();
+      // Le backend garde « installée, redémarrage requis » : rien ne sera retéléchargé.
+      this.updateStatus = await api.updateStatus();
+      this.announce("Mise à jour installée. Redémarrez l'application pour l'utiliser.");
+    } catch (e) {
+      this.updateError = errorMessage(e);
+      this.updateProgress = null;
+      this.announce(this.updateError);
+    } finally {
+      this.updateInstalling = false;
+    }
+  }
+
+  async restartApp(): Promise<void> {
+    try {
+      await api.restartApp();
+    } catch (e) {
+      this.#fail(e);
+    }
+  }
+
+  #onUpdateProgress(p: UpdateProgress): void {
+    if (!this.updateInstalling) return;
+    this.updateProgress = p;
+    if (p.phase === "install") this.announce("Installation de la mise à jour.");
   }
 
   // =========================================================================================

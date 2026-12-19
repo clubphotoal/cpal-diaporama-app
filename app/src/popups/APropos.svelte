@@ -2,7 +2,9 @@
   import Volume2 from "@lucide/svelte/icons/volume-2";
   import Modal from "../components/Modal.svelte";
   import { api, type ExternalLink } from "../lib/api";
+  import { lastCheckLabel, UPDATE_MODE_LABELS, updatesEnabled } from "../lib/logic";
   import { app } from "../lib/store.svelte";
+  import type { UpdateMode } from "../lib/types";
 
   const presetVersion = $derived.by(() => {
     const p = app.preset;
@@ -12,6 +14,10 @@
       ? `${p.installed_version} (${p.available_version} disponible)`
       : (p.installed_version ?? "");
   });
+
+  const status = $derived(app.updateStatus);
+  const enabled = $derived(updatesEnabled(status));
+  const MODES: Array<Exclude<UpdateMode, "ask">> = ["off", "stable", "beta"];
 
   function openLink(link: ExternalLink): void {
     api.openLink(link).catch((e) => app.toast(String(e.message ?? e)));
@@ -40,15 +46,48 @@
     <dd><button type="button" class="link-btn about-link" onclick={() => openLink("source")}>GitHub (licence GPL-3.0)</button></dd>
   </dl>
   <div class="row">
-    <button type="button" class="cpal-btn-secondary" onclick={() => api.openReleases().catch((e) => app.toast(String(e.message ?? e)))}>
-      Vérifier les mises à jour
+    <button type="button" class="cpal-btn-secondary" disabled={app.updateChecking} onclick={() => void app.checkUpdates(true)}>
+      {app.updateChecking ? "Vérification…" : "Vérifier les mises à jour"}
     </button>
     <button type="button" class="cpal-btn-secondary" onclick={() => api.openLogs().catch((e) => app.toast(String(e.message ?? e)))}>
       Ouvrir les journaux
     </button>
     <button type="button" class="cpal-btn-secondary" onclick={() => app.clearCache()}>Vider le cache</button>
   </div>
-  <p class="hint">« Vérifier les mises à jour » ouvre la page des versions dans votre navigateur.</p>
+  {#if status?.supported}
+    <h3 class="field-label" id="maj-h">Mises à jour</h3>
+    <div class="segmented" role="radiogroup" aria-labelledby="maj-h">
+      {#each MODES as mode (mode)}
+        <label class="cpal-radio-row" class:is-on={status.mode === mode}>
+          <input type="radio" name="maj" checked={status.mode === mode} onchange={async (e) => {
+              // Radio non contrôlée : si l'enregistrement échoue, la coche revient au mode réel.
+              const el = e.currentTarget;
+              await app.setUpdateMode(mode);
+              el.checked = app.updateStatus?.mode === mode;
+            }}
+          />
+          {UPDATE_MODE_LABELS[mode]}
+        </label>
+      {/each}
+    </div>
+    {#if status.mode === "beta"}
+      <p class="notice is-warning" role="note">
+        Les bêtas sont des versions d'essai : elles peuvent contenir des erreurs. Une bêta n'est jamais remplacée par une version plus
+        ancienne.
+      </p>
+    {/if}
+    {#if app.updateError}<p class="hint" role="alert">{app.updateError}</p>{/if}
+  {/if}
+  <p class="hint">
+    {#if enabled}
+      Une vérification automatique a lieu au plus une fois par jour (dernière : {lastCheckLabel(status?.last_check ?? null)}).
+      « Vérifier les mises à jour » interroge GitHub tout de suite ; rien n'est installé sans votre accord.
+    {:else if status?.supported && status.mode === "off"}
+      Les mises à jour automatiques sont désactivées. « Vérifier les mises à jour » ouvre la page des versions dans votre navigateur.
+    {:else}
+      « Vérifier les mises à jour » ouvre la page des versions dans votre navigateur.
+    {/if}
+  </p>
   <!-- Contrôle a posteriori : lit l'étiquette cpal-loudness ou mesure le son. La sélection des
        fichiers se fait dans la boîte native ouverte par Rust ; rien n'est conservé. -->
   <h3 class="field-label">Niveau sonore</h3>

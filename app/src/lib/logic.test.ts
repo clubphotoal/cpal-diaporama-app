@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  lastCheckLabel,
+  plainNotes,
+  shouldAskUpdateMode,
+  updatePercent,
+  updatesEnabled,
   monotonePercent,
   applyOrder,
   authorsOf,
@@ -436,5 +441,43 @@ describe("niveau sonore du club (D-40)", () => {
     expect(short[2].state).toBe("missing");
     // Sans anomalie : inchangé.
     expect(checks({ ...base, musicSoundWarnings: [] })[2].state).toBe("ok");
+  });
+});
+
+describe("mises à jour", () => {
+  it("n'active les vérifications qu'en mode stable ou bêta sur un système pris en charge", () => {
+    expect(updatesEnabled(null)).toBe(false);
+    for (const mode of ["ask", "off"] as const) expect(updatesEnabled({ supported: true, mode })).toBe(false);
+    expect(updatesEnabled({ supported: true, mode: "stable" })).toBe(true);
+    expect(updatesEnabled({ supported: true, mode: "beta" })).toBe(true);
+    expect(updatesEnabled({ supported: false, mode: "beta" })).toBe(false);
+  });
+
+  it("ne pose la question qu'en mode « ask » pris en charge", () => {
+    expect(shouldAskUpdateMode({ supported: true, mode: "ask" })).toBe(true);
+    expect(shouldAskUpdateMode({ supported: false, mode: "ask" })).toBe(false);
+    expect(shouldAskUpdateMode({ supported: true, mode: "off" })).toBe(false);
+    expect(shouldAskUpdateMode(null)).toBe(false);
+  });
+
+  it("notes : texte brut normalisé et borné, balises conservées telles quelles", () => {
+    expect(plainNotes("a\r\nb\n\n\n\nc  ")).toBe("a\nb\n\nc");
+    expect(plainNotes("<b>x</b>")).toBe("<b>x</b>");
+    expect(plainNotes("x".repeat(50), 10)).toBe(`${"x".repeat(10)}…`);
+  });
+
+  it("pourcentage de téléchargement", () => {
+    expect(updatePercent(null)).toBeNull();
+    expect(updatePercent({ downloaded: 5, total: null })).toBeNull();
+    expect(updatePercent({ downloaded: 5, total: 0 })).toBeNull();
+    expect(updatePercent({ downloaded: 25, total: 100 })).toBe(25);
+    expect(updatePercent({ downloaded: 300, total: 100 })).toBe(100);
+  });
+
+  it("dernière vérification", () => {
+    expect(lastCheckLabel(null)).toBe("jamais");
+    const now = new Date(2027, 0, 15, 15, 0);
+    expect(lastCheckLabel(new Date(2027, 0, 15, 9, 5).getTime() / 1000, now)).toBe("aujourd'hui à 9 h 05");
+    expect(lastCheckLabel(new Date(2027, 0, 14, 9, 5).getTime() / 1000, now)).toMatch(/^le .*2027 à 9 h 05$/);
   });
 });

@@ -10,15 +10,16 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use diaporama_core::project::{Presentation, Slideshow};
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 use tauri_plugin_opener::OpenerExt;
 
 use crate::preset::{self, PresetStatus};
 use crate::recent::RecentProject;
 use crate::state::{Backend, JobKind};
+use crate::updates::{self, UpdateMode};
 use crate::views::{
     AppInfo, MusicSound, MusicView, ProgressEvent, ProjectView, RereadResult, SuggestResult,
-    VideoSoundCheck,
+    UpdateStatus, VideoSoundCheck,
 };
 
 type CmdResult<T> = Result<T, String>;
@@ -102,6 +103,54 @@ pub fn open_link(app: AppHandle, link: ExternalLink) -> CmdResult<()> {
         }
         _ => format!("Impossible d'ouvrir le navigateur : {e}"),
     })
+}
+
+// --- Mises à jour (voir `updates.rs`) --------------------------------------------------------
+
+/// État des mises à jour. Jamais de réseau.
+#[tauri::command(async)]
+pub fn update_status(state: Shared<'_>) -> CmdResult<UpdateStatus> {
+    Ok(state.update_status())
+}
+
+/// Enregistre le choix de l'usager (`ask`, `off`, `stable`, `beta`). Jamais de réseau.
+#[tauri::command(async)]
+pub fn set_update_mode(state: Shared<'_>, mode: UpdateMode) -> CmdResult<UpdateStatus> {
+    Ok(state.set_update_mode(mode))
+}
+
+/// Vérifie les mises à jour (réseau seulement en mode stable ou bêta, si prises en charge ; le
+/// rythme est imposé ici : 24 h en automatique, 60 s en manuel).
+#[tauri::command]
+pub async fn check_update<R: Runtime>(
+    app: AppHandle<R>,
+    state: Shared<'_>,
+    manual: bool,
+) -> CmdResult<UpdateStatus> {
+    updates::check(&app, state.inner(), manual).await
+}
+
+/// « Ignorer cette version ».
+#[tauri::command(async)]
+pub fn skip_update(state: Shared<'_>, version: String) -> CmdResult<UpdateStatus> {
+    state.skip_update(&version)
+}
+
+/// Télécharge et installe la mise à jour trouvée (événement `update://progress`).
+#[tauri::command]
+pub async fn install_update<R: Runtime>(app: AppHandle<R>, state: Shared<'_>) -> CmdResult<()> {
+    updates::install(&app, state.inner()).await
+}
+
+/// Relance l'application après l'installation. Refusée pendant un rendu.
+#[tauri::command(async)]
+pub fn restart_app<R: Runtime>(app: AppHandle<R>, state: Shared<'_>) -> CmdResult<()> {
+    if state.is_rendering() {
+        return Err(updates::MSG_RENDERING.into());
+    }
+    // Libère le verrou d'instance unique : la nouvelle instance démarre avant la fin de celle-ci.
+    crate::release_instance_lock(&app);
+    app.restart()
 }
 
 // --- Paramètre d'export Lightroom ----------------------------------------------------------------

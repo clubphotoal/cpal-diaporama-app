@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
+  import Download from "@lucide/svelte/icons/download";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import Accueil from "./components/Accueil.svelte";
   import Topbar from "./components/Topbar.svelte";
@@ -13,6 +14,8 @@
   import { app } from "./lib/store.svelte";
   import APropos from "./popups/APropos.svelte";
   import FichierPreset from "./popups/FichierPreset.svelte";
+  import MiseAJour from "./popups/MiseAJour.svelte";
+  import MisesAJourQuestion from "./popups/MisesAJourQuestion.svelte";
   import OublierProjet from "./popups/OublierProjet.svelte";
   import Notification from "./side/Notification.svelte";
   import VotreDiaporama from "./side/VotreDiaporama.svelte";
@@ -39,6 +42,17 @@
     <div class="banner" role="alert">
       <TriangleAlert size={20} strokeWidth={2} class="i" aria-hidden="true" />
       <span>{app.info.ffmpeg_error}</span>
+    </div>
+  {/if}
+
+  {#if app.updateAvailable}
+    <div class="banner is-info" role="status">
+      <Download size={20} strokeWidth={2} class="i" aria-hidden="true" />
+      <span>
+        {app.updateReady ? "Mise à jour installée, redémarrez pour l'utiliser" : "Mise à jour disponible"} : version {app.updateAvailable.version}
+        {#if app.updateAvailable.prerelease}<span class="mini-pill is-warn">Bêta</span>{/if}
+      </span>
+      <button type="button" class="cpal-btn-secondary banner-action" onclick={() => app.openUpdateConfirm()}>{app.updateReady ? "Redémarrer…" : "Voir la mise à jour"}</button>
     </div>
   {/if}
 
@@ -73,4 +87,6 @@
 {#if app.aboutOpen}<APropos />{/if}
 {#if app.presetFileOpen}<FichierPreset />{/if}
 {#if app.forgetTarget}<OublierProjet />{/if}
+{#if app.updateQuestionOpen}<MisesAJourQuestion />{/if}
+{#if app.updateConfirmOpen}<MiseAJour />{/if}
 {#if MockDialogs}<MockDialogs />{/if}

@@ -21,6 +21,9 @@ import type {
   SoundCheckProgress,
   SuggestResult,
   Unlisten,
+  UpdateMode,
+  UpdateProgress,
+  UpdateStatus,
   VideoSoundCheck,
 } from "./types";
 
@@ -134,6 +137,25 @@ export interface Api {
   checkVideosSound(): Promise<VideoSoundCheck[] | null>;
   cancelSoundCheck(): Promise<void>;
   onSoundProgress(callback: (event: SoundCheckProgress) => void): Promise<Unlisten>;
+
+  // --- Mises à jour (greffon officiel, côté Rust seulement) ------------------------------------
+  /** État des mises à jour : jamais de réseau. */
+  updateStatus(): Promise<UpdateStatus>;
+  /** Enregistre le choix de l'usager (« off », « stable » ou « beta ») : jamais de réseau. */
+  setUpdateMode(mode: UpdateMode): Promise<UpdateStatus>;
+  /**
+   * Vérification : réseau seulement en mode « stable »/« beta » sur un système pris en charge.
+   * Automatique (`manual` faux) : au plus une fois par 24 h, ignore la version sautée ; manuelle :
+   * 60 s minimum entre deux vérifications. Erreur réseau : message français court.
+   */
+  checkUpdate(manual: boolean): Promise<UpdateStatus>;
+  /** « Ignorer cette version » : elle n'est plus proposée par les vérifications automatiques. */
+  skipUpdate(version: string): Promise<UpdateStatus>;
+  /** Télécharge et installe la mise à jour trouvée ; refusé pendant un rendu. */
+  installUpdate(): Promise<void>;
+  /** Redémarre l'application après l'installation. */
+  restartApp(): Promise<void>;
+  onUpdateProgress(callback: (event: UpdateProgress) => void): Promise<Unlisten>;
 
   /**
    * URL lisible par `<video>` / `<audio>` pour un fichier du cache (aperçu, copie de la

@@ -36,6 +36,48 @@ de personne reconnaissable.
 GitHub) sous Linux : courriels, interface, format, clippy et tests Rust. `--rapide` saute les tests
 Rust. `shellcheck` et `cargo deny` ne sont lancés que s'ils sont installés.
 
+## Clé de signature des mises à jour
+
+Les mises à jour automatiques exigent une signature minisign. La paire de clés est créée une seule
+fois, par la personne qui publie les versions :
+
+```
+cd app && npm run tauri signer generate -- -w ~/cle-maj-cpal.key
+```
+
+- **Clé publique** : le contenu du fichier `.pub` tel quel (en base64, sans le décoder), à coller
+  dans `app/src-tauri/tauri.conf.json` (`plugins.updater.pubkey`) ET dans la constante
+  `UPDATER_PUBKEY` de `app/src-tauri/src/updates.rs` (un test vérifie qu'elles concordent et que
+  la valeur est bien une clé minisign).
+  Tant qu'elle est vide, l'application ne cherche aucune mise à jour et `release.yml` échoue tôt
+  avec un message clair.
+- **Clé privée et mot de passe** : secrets GitHub `TAURI_SIGNING_PRIVATE_KEY` et
+  `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Ne jamais les mettre dans le dépôt.
+- **Copie hors ligne** : conserver la clé privée et son mot de passe dans un endroit sûr, hors
+  ligne (gestionnaire de mots de passe, clé USB rangée).
+- **Perte** : plus aucune mise à jour ne peut être signée. Il faut créer une nouvelle paire et
+  faire réinstaller l'application à la main par tous les membres.
+- **Vol** : un tiers pourrait publier une fausse mise à jour. Retirer le secret, créer une nouvelle
+  paire, et faire réinstaller l'application à la main (même procédure), en prévenant les membres.
+- `release.yml` fait, dans le job « Vérifier les versions », une signature à blanc : mot de passe
+  manquant ou faux, ou clé privée qui ne correspond pas à la clé publique, font échouer la release
+  avant tout build macOS/Windows.
+- La première version contenant l'updater s'installe à la main une dernière fois.
+
+## Retirer une bêta défectueuse du canal bêta
+
+`beta.json` (release technique `canal-beta`) ne fait que monter. Pour retirer une bêta défectueuse :
+lancer à la main le workflow « Canaux de mise à jour » avec l'étiquette d'une release saine (la
+dernière stable, par exemple) et la case « forcer » cochée : `beta.json` est remplacé sans
+comparaison. Les copies déjà installées de la bêta défectueuse ne reculent pas (jamais de retour en
+arrière) : publier une version corrective plus récente.
+
+## Essais des mises à jour en local
+
+La variable `CPAL_UPDATE_ENDPOINT` (build de développement seulement) remplace l'adresse du canal ;
+le greffon accepte `http://` en build de développement. Les mises à jour restent désactivées sous
+Linux et tant que la clé publique est vide : l'essai complet se fait sous macOS ou Windows.
+
 ## Licence des contributions
 
 Le projet est sous `GPL-3.0-only`. En proposant une contribution, vous acceptez qu'elle soit

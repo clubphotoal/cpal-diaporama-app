@@ -8,7 +8,7 @@ import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import type { Api } from "./api";
-import type { AppInfo, RenderProgress, SoundCheckProgress } from "./types";
+import type { AppInfo, RenderProgress, SoundCheckProgress, UpdateProgress } from "./types";
 
 /** Les erreurs des commandes sont des chaînes en français : on les relance en `Error`. */
 async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
@@ -106,5 +106,13 @@ export const tauriApi: Api = {
   checkVideosSound: () => call("check_videos_sound"),
   cancelSoundCheck: () => call("cancel_sound_check"),
   onSoundProgress: (callback) => listen<SoundCheckProgress>("sound://progress", (e) => callback(e.payload)),
+  // Mises à jour : adresses et clé de signature figées côté Rust, aucune permission `updater:*`.
+  updateStatus: () => call("update_status"),
+  setUpdateMode: (mode) => call("set_update_mode", { mode }),
+  checkUpdate: (manual) => call("check_update", { manual }),
+  skipUpdate: (version) => call("skip_update", { version }),
+  installUpdate: () => call("install_update"),
+  restartApp: () => call("restart_app"),
+  onUpdateProgress: (callback) => listen<UpdateProgress>("update://progress", (e) => callback(e.payload)),
   mediaUrl: (path) => convertFileSrc(path),
 };

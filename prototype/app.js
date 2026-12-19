@@ -71,6 +71,7 @@ const S = {
   render: { state: "idle", pct: 0, name: "" },
   preview: { state: "idle", pct: 0 },
   dragId: null, filter: "all", filterIds: new Set(),
+  upd: { mode: "off", offer: null }, // mises à jour : mode off | stable | beta ; offer = { v, beta, notes }
 };
 
 /* ═══ 3. UTILITAIRES ═════════════════════════════════════════════════════════ */
@@ -298,8 +299,12 @@ function render() {
 }
 
 function renderBanner() {
-  $("#banner-slot").innerHTML = S.os === "mac" && S.macBanner
+  const mac = S.os === "mac" && S.macBanner
     ? `<div class="banner" role="alert">${ic("alert", 20)}<span>Glissez CPAL Diaporama dans le dossier Applications, puis relancez-la.</span></div>` : "";
+  const o = S.upd.offer;
+  const maj = o
+    ? `<div class="banner is-info" role="status">${ic("download", 20)}<span>Mise à jour disponible : version ${esc(o.v)} ${o.beta ? '<span class="mini-pill is-warn">Bêta</span>' : ""}</span><button class="cpal-btn-secondary banner-action" data-act="updOpen">Voir la mise à jour</button></div>` : "";
+  $("#banner-slot").innerHTML = mac + maj;
 }
 
 function renderTopbar() {
@@ -622,6 +627,7 @@ const SCENARIOS = [
   ["Dossier d'images", [["nouveau", "Aucun dossier"], ["base", "Dossier chargé"], ["vide", "Dossier vide"], ["ignores", "Fichiers ignorés"], ["hors", "Hors séquence"]]],
   ["Photos, page titre et page de fin", [["auteurs", "Plusieurs auteurs"], ["aucun-auteur", "Aucun auteur"], ["sans-titre", "Photos sans titre"], ["fin-credit", "Page de fin avec crédit"], ["fin-sans-credit", "Page de fin sans crédit (musique sans étiquettes)"], ["sans-fin", "Sans page de fin"], ["fond-noir", "Fond noir"]]],
   ["Musique", [["sans-musique", "Aucune musique"], ["trop-courte", "Musique trop courte"]]],
+  ["Mises à jour", [["maj-question", "Question du premier lancement"], ["maj-stable", "Mise à jour disponible"], ["maj-beta", "Bêta disponible"], ["maj-install", "Installation en cours"], ["maj-pret", "Prêt à redémarrer"]]],
   ["Vidéo", [["rendu", "Rendu en cours"], ["annule", "Annulé"], ["termine", "Terminé"]]],
 ];
 let protoOpen = false;
@@ -795,14 +801,63 @@ function openAbout() {
     title: "À propos de CPAL Diaporama",
     body: `<dl class="about-grid"><dt>Application</dt><dd>${APP_VER}</dd><dt>Paramètre d'export</dt><dd>${pv}</dd></dl>
       <div class="row"><a class="cpal-btn-secondary" href="https://example.invalid/cpal-diaporama/releases" data-fake-link target="_blank" rel="noopener">Vérifier les mises à jour</a><button class="cpal-btn-secondary" data-act="fakeLogs">Ouvrir les journaux</button><button class="cpal-btn-secondary" data-act="fakeCache">Vider le cache</button></div>
-      <p class="hint">« Vérifier les mises à jour » ouvre la page des versions dans votre navigateur (lien fictif dans ce prototype).</p>`,
+      <h3 class="field-label" id="maj-h">Mises à jour</h3>
+      <div class="segmented" role="radiogroup" aria-labelledby="maj-h">${[["off", "Désactivées"], ["stable", "Stables"], ["beta", "Bêtas"]].map(([m, l]) => `<label class="cpal-radio-row ${S.upd.mode === m ? "is-on" : ""}"><input type="radio" name="maj" data-maj="${m}" ${S.upd.mode === m ? "checked" : ""}> ${l}</label>`).join("")}</div>
+      <p class="notice is-warning" role="note" data-maj-warn ${S.upd.mode === "beta" ? "" : "hidden"}>Les bêtas sont des versions d'essai : elles peuvent contenir des erreurs. Une bêta n'est jamais remplacée par une version plus ancienne.</p>
+      <p class="hint">Avec « Stables » ou « Bêtas », l'application vérifie au plus une fois par jour et demande toujours votre accord avant d'installer. « Vérifier les mises à jour » interroge alors GitHub tout de suite ; sinon il ouvre la page des versions dans votre navigateur (lien fictif dans ce prototype).</p>`,
     foot: `<button class="cpal-btn" data-close>Fermer</button>`,
     onMount: (el) => {
-      $("[data-fake-link]", el).addEventListener("click", (e) => { e.preventDefault(); toast("Dans l'application, la page des versions s'ouvrirait dans votre navigateur."); });
+      $$("[data-maj]", el).forEach((r) => r.addEventListener("change", () => {
+        S.upd.mode = r.dataset.maj; S.upd.offer = r.dataset.maj === "beta" ? { ...UPD_BETA } : null;
+        $$(".segmented .cpal-radio-row", el).forEach((l) => l.classList.toggle("is-on", $("input", l) === r));
+        $("[data-maj-warn]", el).hidden = S.upd.mode !== "beta";
+        renderBanner(); announce(S.upd.mode === "beta" ? "Mises à jour : bêtas. Ce sont des versions d'essai qui peuvent contenir des erreurs." : S.upd.mode === "stable" ? "Mises à jour : versions stables." : "Mises à jour désactivées.");
+      }));
+      $("[data-fake-link]", el).addEventListener("click", (e) => { e.preventDefault(); if (S.upd.mode === "off") { toast("Dans l'application, la page des versions s'ouvrirait dans votre navigateur."); return; }
+        if (S.upd.offer) openUpdateConfirm(); else toast(`Aucune mise à jour : vous avez la version la plus récente (${APP_VER}).`); });
       $('[data-act="fakeLogs"]', el).addEventListener("click", () => toast(`Les journaux s'ouvriraient dans ${W().fm}.`));
       $('[data-act="fakeCache"]', el).addEventListener("click", () => toast("Cache vidé. Vos photos et vos projets n'ont pas été touchés."));
     },
   });
+}
+
+/* Mises à jour : question du premier lancement (aucun choix présélectionné), confirmation, installation */
+const UPD_STABLE = { v: "1.3.0", beta: false, notes: "Nouveautés :\n- Les titres suggérés sont plus précis.\n- Correction du son sur certains fichiers FLAC." };
+const UPD_BETA = { v: "1.4.0-beta.1", beta: true, notes: "Version d'essai.\n- Nouvelle présentation des mises à jour.\n\nLes notes sont du texte brut : <b>aucune balise</b> n'est interprétée." };
+function setUpdMode(mode) {
+  S.upd.mode = mode;
+  S.upd.offer = mode === "beta" ? { ...UPD_BETA } : mode === "stable" ? null : null;
+  render();
+  announce(mode === "off" ? "Mises à jour désactivées." : mode === "stable" ? "Mises à jour : versions stables." : "Mises à jour : versions stables et bêtas. Les bêtas sont des versions d'essai qui peuvent contenir des erreurs.");
+}
+function openUpdateQuestion() {
+  openModal({
+    title: "Vérifier les mises à jour une fois par jour ?",
+    body: `<p>L'application peut regarder, au plus une fois par jour, si une nouvelle version existe : elle lit un petit fichier publié sur GitHub. Rien n'est téléchargé ni installé sans votre accord.</p>
+      <p class="hint">Les versions bêtas sont des versions d'essai : elles peuvent contenir des erreurs. Vous pourrez changer ce choix dans « À propos ».</p>`,
+    foot: `<button class="cpal-btn-secondary" data-autofocus data-mode="off">Non</button><button class="cpal-btn-secondary" data-mode="stable">Oui, versions stables</button><button class="cpal-btn-secondary" data-mode="beta">Oui, y compris les bêtas</button>`,
+    onMount: (el) => $$("[data-mode]", el).forEach((b) => b.addEventListener("click", () => { closeModal(true); setUpdMode(b.dataset.mode); })),
+  });
+}
+function openUpdateConfirm(etat) {
+  const o = S.upd.offer; if (!o) return;
+  const renderModal = () => openModal({
+    title: etat === "pret" ? "Mise à jour installée" : "Mise à jour disponible",
+    body: `<p><strong style="font-weight:600">Version ${esc(o.v)}</strong> ${o.beta ? '<span class="mini-pill is-warn">Bêta</span>' : ""} <span class="hint">(vous avez la version ${APP_VER})</span></p>` + (
+      etat === "pret" ? `<p role="status">La mise à jour est installée. Redémarrez CPAL Diaporama pour l'utiliser.</p>`
+      : etat === "install" ? `<div class="progress-bar" role="progressbar" aria-label="Téléchargement de la mise à jour" aria-valuemin="0" aria-valuemax="100" aria-valuenow="45"><div class="progress-fill" style="width:45%"></div></div><p class="hint">Téléchargement… 11 Mo sur 24 Mo</p>`
+      : (o.beta ? `<p class="notice is-warning" role="note">Version d'essai : elle peut contenir des erreurs.</p>` : "") + `<h3 class="field-label">Nouveautés</h3><pre class="update-notes" tabindex="0" aria-label="Notes de la version">${esc(o.notes)}</pre>`),
+    foot: etat === "pret" ? `<button class="cpal-btn-secondary" data-close>Plus tard</button><button class="cpal-btn" data-autofocus data-act="fakeRestart">Redémarrer maintenant</button>`
+      : etat === "install" ? "" : `<button class="cpal-btn-secondary" data-skip>Ignorer cette version</button><button class="cpal-btn-secondary" data-close>Plus tard</button><button class="cpal-btn" data-autofocus data-install>Installer maintenant</button>`,
+    onMount: (el, close) => {
+      const sk = $("[data-skip]", el), ins = $("[data-install]", el), rs = $('[data-act="fakeRestart"]', el);
+      if (sk) sk.addEventListener("click", () => { close(); S.upd.offer = null; render(); announce(`Version ${o.v} ignorée.`); });
+      if (ins) ins.addEventListener("click", () => { closeModal(true); openUpdateConfirm("install"); setTimeout(() => { if (modal && $(".progress-bar", modal.el)) { closeModal(true); openUpdateConfirm("pret"); } }, 2500); });
+      if (rs) rs.addEventListener("click", () => { closeModal(); toast("Dans l'application, CPAL Diaporama redémarrerait maintenant."); });
+    },
+  });
+  renderModal();
+  if (etat === "install") { const x = $(".popup-head .icon-btn", modal.el); if (x) x.hidden = true; }
 }
 
 function openPresetFileDialog() {
@@ -823,6 +878,7 @@ const ACTIONS = {
   home() { S.screen = "home"; S.scenario = "home"; render(); },
   new() { resetProject(); S.screen = "app"; S.scenario = "nouveau"; render(); $("#cardh-1").focus(); },
   about() { openAbout(); },
+  updOpen() { openUpdateConfirm(); },
   toggle(el) { const n = +el.dataset.id; setOpen(S.openCard === n ? 0 : n); $(`#cardh-${n}`).focus(); },
   next(el) { setOpen(+el.dataset.id + 1, true); },
   gotoCard(el) { setOpen(+el.dataset.id, true); },
@@ -1059,12 +1115,23 @@ function scenario(id) {
     case "sans-fin": base(); S.musicOk = true; S.endOn = false; S.openCard = 4; S.stageTab = "end"; break;
     case "sans-musique": base(); S.music = null; S.openCard = 3; break;
     case "trop-courte": resetProject(); loadFolder("grand"); S.music = { ...MUSIQUES.find((m) => m.id === "long7") }; S.openCard = 3; break;
+    case "maj-question": S.screen = "home"; S.upd = { mode: "off", offer: null }; break;
+    case "maj-stable": S.screen = "home"; S.upd = { mode: "stable", offer: { ...UPD_STABLE } }; break;
+    case "maj-beta": S.screen = "home"; S.upd = { mode: "beta", offer: { ...UPD_BETA } }; break;
+    case "maj-install": S.screen = "home"; S.upd = { mode: "beta", offer: { ...UPD_BETA } }; break;
+    case "maj-pret": S.screen = "home"; S.upd = { mode: "stable", offer: { ...UPD_STABLE } }; break;
     case "rendu": base(); S.render = { state: "running", pct: 37, name: "Sortie d'automne.mp4" }; S.openCard = 5; startTicker(); break;
     case "annule": base(); S.render = { state: "cancelled", pct: 0, name: "" }; S.openCard = 5; break;
     case "termine": base(); S.render = { state: "done", pct: 100, name: "Sortie d'automne.mp4" }; S.openCard = 5; break;
   }
   if (S.render.state === "running" || S.preview.state === "running") startTicker();
   render();
+  if (!id.startsWith("maj-")) S.upd = { mode: "off", offer: null };
+  render();
+  if (id === "maj-question") openUpdateQuestion();
+  else if (id === "maj-stable" || id === "maj-beta") openUpdateConfirm();
+  else if (id === "maj-install") openUpdateConfirm("install");
+  else if (id === "maj-pret") openUpdateConfirm("pret");
   announce("Scénario affiché : " + SCENARIOS.flatMap(([, i]) => i).find(([k]) => k === id)[1] + ".");
 }
 

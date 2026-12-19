@@ -394,3 +394,9 @@ svg.i { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round
 .preview-player { width: 100%; max-width: 40rem; aspect-ratio: 16 / 9; background: #000; border-radius: 6px; }
 .tile-accept { align-self: flex-start; height: 28px; padding: 0 10px; font-size: 0.8125rem; display: inline-flex; align-items: center; gap: 4px; }
 .mini-pill.is-info { display: inline-flex; align-items: center; gap: 3px; }
+
+/* Mises à jour : bandeau, notes en texte brut */
+.banner.is-info { background: var(--bg-surface); color: var(--text); border-color: var(--border); }
+.banner.is-info svg { color: var(--accent); }
+.banner .banner-action { margin-left: auto; flex: none; }
+.update-notes { margin: 0; padding: 10px 12px; max-height: 220px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 0.9375rem; background: var(--bg-surface); border-radius: var(--radius-sm); }
