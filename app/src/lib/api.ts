@@ -24,6 +24,9 @@ import type {
   VideoSoundCheck,
 } from "./types";
 
+/** Liens de « À propos » ; les adresses sont fixées côté Rust (`ExternalLink`). */
+export type ExternalLink = "club" | "contact" | "source";
+
 export interface Api {
   // --- Application ---------------------------------------------------------------------------
   /** Version de l'application et du paramètre d'export, système, App Translocation. */
@@ -34,6 +37,8 @@ export interface Api {
   openLogs(): Promise<void>;
   /** Ouvre la page des versions dans le navigateur (« Vérifier les mises à jour »). */
   openReleases(): Promise<void>;
+  /** Ouvre un lien fixe de « À propos » : site du club, courriel au club, code source. */
+  openLink(link: ExternalLink): Promise<void>;
 
   // --- Paramètre d'export Lightroom ----------------------------------------------------------
   presetStatus(): Promise<PresetStatus>;

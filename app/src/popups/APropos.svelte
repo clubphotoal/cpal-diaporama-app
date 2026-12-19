@@ -1,7 +1,7 @@
 <script lang="ts">
   import Volume2 from "@lucide/svelte/icons/volume-2";
   import Modal from "../components/Modal.svelte";
-  import { api } from "../lib/api";
+  import { api, type ExternalLink } from "../lib/api";
   import { app } from "../lib/store.svelte";
 
   const presetVersion = $derived.by(() => {
@@ -12,6 +12,10 @@
       ? `${p.installed_version} (${p.available_version} disponible)`
       : (p.installed_version ?? "");
   });
+
+  function openLink(link: ExternalLink): void {
+    api.openLink(link).catch((e) => app.toast(String(e.message ?? e)));
+  }
 
   function close(): void {
     // Rien n'est conservé : une vérification en cours est annulée, les verdicts sont oubliés.
@@ -28,6 +32,12 @@
     <dd>{app.info?.version ?? "…"}</dd>
     <dt>Paramètre d'export</dt>
     <dd>{presetVersion}</dd>
+    <dt>Club photo AL</dt>
+    <dd><button type="button" class="link-btn about-link" onclick={() => openLink("club")}>www.clubphotoal.com</button></dd>
+    <dt>Nous écrire</dt>
+    <dd><button type="button" class="link-btn about-link" onclick={() => openLink("contact")}>information@clubphotoal.com</button></dd>
+    <dt>Code source</dt>
+    <dd><button type="button" class="link-btn about-link" onclick={() => openLink("source")}>GitHub (licence GPL-3.0)</button></dd>
   </dl>
   <div class="row">
     <button type="button" class="cpal-btn-secondary" onclick={() => api.openReleases().catch((e) => app.toast(String(e.message ?? e)))}>

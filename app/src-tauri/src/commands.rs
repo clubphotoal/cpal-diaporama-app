@@ -27,6 +27,29 @@ type Shared<'a> = State<'a, Arc<Backend>>;
 /// Page des versions (« Vérifier les mises à jour »).
 pub const RELEASES_URL: &str = "https://github.com/clubphotoal/cpal-diaporama-app/releases";
 
+/// Liens de la fenêtre « À propos ». L'interface ne transmet que le nom du lien, jamais une
+/// adresse : seules ces adresses fixes peuvent être ouvertes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ExternalLink {
+    /// Site web du Club photo AL.
+    Club,
+    /// Courriel au club (ouvre le logiciel de messagerie).
+    Contact,
+    /// Code source de l'application.
+    Source,
+}
+
+impl ExternalLink {
+    pub fn url(self) -> &'static str {
+        match self {
+            ExternalLink::Club => "https://www.clubphotoal.com",
+            ExternalLink::Contact => "mailto:information@clubphotoal.com",
+            ExternalLink::Source => "https://github.com/clubphotoal/cpal-diaporama-app",
+        }
+    }
+}
+
 /// Exécute `f` sur un fil du pool de calcul (les commandes lourdes ne bloquent pas l'interface).
 async fn blocking<T, F>(state: &Shared<'_>, f: F) -> CmdResult<T>
 where
@@ -69,6 +92,16 @@ pub fn open_releases(app: AppHandle) -> CmdResult<()> {
     app.opener()
         .open_url(RELEASES_URL, None::<&str>)
         .map_err(|e| format!("Impossible d'ouvrir le navigateur : {e}"))
+}
+
+#[tauri::command]
+pub fn open_link(app: AppHandle, link: ExternalLink) -> CmdResult<()> {
+    app.opener().open_url(link.url(), None::<&str>).map_err(|e| match link {
+        ExternalLink::Contact => {
+            format!("Impossible d'ouvrir le logiciel de messagerie : {e}. Écrivez à information@clubphotoal.com.")
+        }
+        _ => format!("Impossible d'ouvrir le navigateur : {e}"),
+    })
 }
 
 // --- Paramètre d'export Lightroom ----------------------------------------------------------------
@@ -310,4 +343,22 @@ pub async fn check_videos_sound(
 #[tauri::command]
 pub fn cancel_sound_check(state: Shared<'_>) {
     state.cancel_sound_check();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ExternalLink;
+
+    #[test]
+    fn liens_a_propos_fixes() {
+        let lire = |nom: &str| serde_json::from_str::<ExternalLink>(&format!("\"{nom}\"")).unwrap();
+        assert_eq!(lire("club").url(), "https://www.clubphotoal.com");
+        assert_eq!(lire("contact").url(), "mailto:information@clubphotoal.com");
+        assert_eq!(
+            lire("source").url(),
+            "https://github.com/clubphotoal/cpal-diaporama-app"
+        );
+        // Une adresse envoyée par l'interface n'est jamais acceptée.
+        assert!(serde_json::from_str::<ExternalLink>("\"https://exemple.test\"").is_err());
+    }
 }

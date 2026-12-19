@@ -193,6 +193,7 @@ pub fn run(context: tauri::Context<tauri::Wry>) {
             commands::clear_cache,
             commands::open_logs,
             commands::open_releases,
+            commands::open_link,
             commands::preset_status,
             commands::install_preset,
             commands::save_preset_file,

@@ -14,7 +14,8 @@ cd "$(git rev-parse --show-toplevel)"
 MOTIF='[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}'
 # Adresses sans lien avec une personne. support@github.com : signature de Dependabot.
 # git@… : URL SSH. example.* : domaines réservés aux exemples.
-ADMIS='^([A-Za-z0-9._+-]+(\[bot\])?@users\.noreply\.github\.com|noreply@github\.com|noreply@anthropic\.com|support@github\.com|git@github\.com|[^@]+@example\.(com|org|net))$'
+# information@clubphotoal.com : adresse générique du club (lien « Nous écrire » de l'application).
+ADMIS='^([A-Za-z0-9._+-]+(\[bot\])?@users\.noreply\.github\.com|noreply@github\.com|noreply@anthropic\.com|support@github\.com|git@github\.com|information@clubphotoal\.com|[^@]+@example\.(com|org|net))$'
 # Faux positifs : noms d'images comme 128x128@2x.png.
 IMAGES='@[0-9]+x\.(png|jpe?g|webp)$'
 

@@ -396,6 +396,15 @@ export const mockApi: Api = {
   async openReleases() {
     mockUi.notify("Dans l'application, la page des versions s'ouvrirait dans votre navigateur.");
   },
+  async openLink(link) {
+    mockUi.notify(
+      link === "contact"
+        ? "Dans l'application, un courriel à information@clubphotoal.com s'ouvrirait dans votre messagerie."
+        : link === "club"
+          ? "Dans l'application, le site du club s'ouvrirait dans votre navigateur."
+          : "Dans l'application, la page du code source s'ouvrirait dans votre navigateur.",
+    );
+  },
 
   presetStatus: () => delay({ ...preset }),
   async installPreset() {

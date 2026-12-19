@@ -71,6 +71,18 @@ describe("api.tauri", () => {
     ]);
   });
 
+  it("ouvre les liens de « À propos » par leur nom, jamais par une adresse", async () => {
+    invoke.mockResolvedValue(undefined);
+    await tauriApi.openLink("club");
+    await tauriApi.openLink("contact");
+    await tauriApi.openLink("source");
+    expect(invoke.mock.calls).toEqual([
+      ["open_link", { link: "club" }],
+      ["open_link", { link: "contact" }],
+      ["open_link", { link: "source" }],
+    ]);
+  });
+
   it("relance les erreurs (chaînes françaises) en Error", async () => {
     invoke.mockRejectedValue("Choisissez d'abord un dossier d'images.");
     await expect(tauriApi.rereadFolder()).rejects.toThrow("Choisissez d'abord un dossier d'images.");

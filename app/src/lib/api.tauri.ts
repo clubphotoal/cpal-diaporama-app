@@ -26,6 +26,7 @@ export const tauriApi: Api = {
   clearCache: () => call("clear_cache"),
   openLogs: () => call("open_logs"),
   openReleases: () => call("open_releases"),
+  openLink: (link) => call("open_link", { link }),
 
   presetStatus: () => call("preset_status"),
   installPreset: () => call("install_preset"),
