@@ -165,7 +165,8 @@ fn automatic_checks_never_touch_the_network_unless_a_channel_is_chosen() {
 
     let status = call(&window, "update_status", serde_json::json!({})).unwrap();
     assert_eq!(status["mode"], "ask");
-    assert_eq!(status["supported"], false);
+    // Vrai sous macOS et Windows, faux sous Linux : la suite vaut pour tous les systèmes.
+    assert_eq!(status["supported"], crate::updates::supported());
     assert_eq!(status["current_version"], env!("CARGO_PKG_VERSION"));
     assert!(status["last_check"].is_null());
     assert!(status["available"].is_null());
