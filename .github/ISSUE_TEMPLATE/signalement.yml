@@ -23,7 +23,7 @@ body:
     attributes:
       label: Version de l'application
       description: Elle est affichée par le bouton « i », en haut à droite de la fenêtre.
-      placeholder: "Exemple : 1.1.0-beta.3"
+      placeholder: "Exemple : 1.2.0-beta.1"
     validations:
       required: true
   - type: textarea

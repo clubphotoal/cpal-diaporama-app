@@ -3,7 +3,7 @@
 Application de création de diaporamas vidéo synchronisés sur une musique, à partir d'un dossier
 de JPEG exportés par Lightroom Classic. Moteur Rust sans interface (`diaporama-core`), CLI et
 application Tauri (`app/`), avec installateurs macOS et Windows. Version courante : `Cargo.toml`
-(`workspace.package.version`). Prototype HTML de l'interface : `prototype/`. Aucun accès réseau.
+(`workspace.package.version`). Prototype HTML de l'interface : `prototype/`. Aucun accès réseau, sauf les mises à jour automatiques acceptées par l'usager (voir `updates.rs`).
 
 Les codes D-xx, V-xx, E-x, F-x, M-x et les mentions « audit », ici et dans le code, renvoient à des
 notes de conception non publiées.
@@ -26,12 +26,12 @@ notes de conception non publiées.
     `cards/` (cinq cartes), `side/` (« Votre diaporama »), `components/`, `popups/`.
     `popups/MockDialogs.svelte` (fenêtres simulées) n'est monté que hors Tauri.
   - `app/src-tauri/` : crate `cpal-diaporama-app` (lib + binaire `cpal-diaporama`), plugins
-    `dialog` et `opener` seulement (D-03), CSP stricte. `src/state.rs` (`Backend` : projet courant,
+    `dialog` et `opener` (D-03), plus `updater` (côté Rust seulement, aucune permission), CSP stricte. `src/state.rs` (`Backend` : projet courant,
     musique de la session, réglages, ffmpeg, un seul rendu à la fois) contient toute la logique,
     sans Tauri, donc testable sans fenêtre ; `commands.rs` n'en est qu'une enveloppe
     (`spawn_blocking`) ; `views.rs` (modèle de vue = `types.ts`), `images.rs` (vignettes et
     aperçus du moteur en data-URL), `render_job.rs` (travail du moteur, erreurs en français),
-    `preset.rs` (paramètre Lightroom embarqué, installation atomique), `recent.rs`, `paths.rs`
+    `preset.rs` (paramètre Lightroom embarqué, installation atomique), `recent.rs`, `updates.rs` (mises à jour, ci-dessous), `paths.rs`
     (chemins, validation), `logging.rs` (`<données>/logs`, quotidien, 7 fichiers).
   - D-41 : commandes `suggest_missing_titles`, `accept_suggested_titles` (marqueur
     `title_suggested` du projet, jamais écrit dans les fichiers) et `forget_project` (« Retirer » un
@@ -78,6 +78,20 @@ notes de conception non publiées.
   `ffmpeg-windows` (compilation croisée mingw-w64, mêmes sources que macOS) les fournissent ; `release.yml` (tag `v*` ou dispatch) ;
   `tools/smoke-test.sh` (rendu réel par le CLI avec le sidecar), `tools/link-dev-sidecars.sh`.
   Guide membre : `docs/utilisateur/`.
+- **Mises à jour** (`app/src-tauri/src/updates.rs`, greffon `tauri-plugin-updater` utilisé côté Rust
+  seulement : aucune permission `updater:*`, URL figées dans le code). Aucune requête tant que
+  l'usager n'a pas choisi « stable » ou « bêta » (`update_mode` : `ask|off|stable|beta`, défaut
+  `ask`). Pas d'appel à `api.github.com` : un JSON statique des releases, au plus une fois par 24 h
+  (horodatage `update_last_check` écrit AVANT la requête), 60 s minimum pour le bouton manuel,
+  délai réseau 10 s. Jamais de version <= courante (semver). Signature minisign obligatoire ;
+  clé publique dans `tauri.conf.json` (`plugins.updater.pubkey`), vide = `supported=false`.
+  Linux : `supported=false`. Installation refusée pendant un rendu. Commandes : `update_status`,
+  `set_update_mode`, `check_update`, `skip_update` (`update_skipped_version`), `install_update`
+  (événement `update://progress`), `restart_app`. Points d'accès : stable
+  `releases/latest/download/manifeste.json`, bêta `releases/download/canal-beta/beta.json`
+  (maintenu par `.github/workflows/canaux.yml`) ; manifeste produit par `tools/manifeste-maj.sh`.
+  En debug seulement, `CPAL_UPDATE_ENDPOINT` remplace l'URL. Clé de signature : `CONTRIBUTING.md`.
+  Guide membre : `docs/utilisateur/mises-a-jour.md`.
 - ffmpeg/ffprobe : processus séparés (GPL), jamais liés au binaire.
 
 ## Commandes
@@ -165,6 +179,6 @@ source (chemins canoniques). Le CLI refuse en plus une sortie qui existe déjà,
   - sortie MP4 1080p30 seulement ; mémoire bornée (fenêtre glissante de diapositives, `render.rs`) ;
   - ffmpeg cherché : sidecar à côté de l'exécutable, réglage, puis PATH ; libx264 exigé.
 - Interface : fidèle au prototype validé `prototype/` (D-34) ; ne pas y ajouter le panneau
-  « Scénarios ». Aucune requête réseau ni CDN (polices embarquées par `@fontsource`). Les capacités
-  Tauri restent minimales : pas de `fs`, `http`, `shell`, `updater`, `store` ; ouvrir/révéler un
+  « Scénarios ». Aucune requête réseau ni CDN depuis l'interface (polices embarquées par `@fontsource`). Les capacités
+  Tauri restent minimales : pas de `fs`, `http`, `shell`, `store`, ni de permission `updater` (le greffon sert côté Rust seulement) ; ouvrir/révéler un
   fichier passe par des commandes Rust, jamais par une permission `opener` côté interface.

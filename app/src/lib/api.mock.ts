@@ -23,6 +23,10 @@ import type {
   SoundCheckProgress,
   SoundReport,
   SuggestResult,
+  UpdateInfo,
+  UpdateMode,
+  UpdateProgress,
+  UpdateStatus,
   VideoSoundCheck,
   Anomaly,
   SourceLoudness,
@@ -337,6 +341,33 @@ let soundCancelled = false;
 // Rendu fictif
 
 const listeners = new Set<(e: RenderProgress) => void>();
+
+// --- Mises à jour fictives : mode « ask » au départ, aucune requête ; en mode « beta », une
+// pré-version 9.9.9-beta.1 est « trouvée » ; en mode « stable », rien de plus récent.
+const MOCK_UPDATE: UpdateInfo = {
+  version: "9.9.9-beta.1",
+  prerelease: true,
+  notes: "Version d'essai.\n- Nouvelle présentation des mises à jour.\n- Correctifs divers.\n\nCes notes sont du texte brut : <b>aucune balise</b> n'est interprétée.",
+  date: "2027-01-15T12:00:00Z",
+};
+const upd: { mode: UpdateMode; lastCheck: number | null; skipped: string | null; found: UpdateInfo | null; installed: boolean; timer: ReturnType<typeof setInterval> | null } = {
+  mode: "ask",
+  lastCheck: null,
+  skipped: null,
+  found: null,
+  installed: false,
+  timer: null,
+};
+const updateListeners = new Set<(e: UpdateProgress) => void>();
+const updateStatusNow = (): UpdateStatus => ({
+  supported: true,
+  mode: upd.mode,
+  current_version: "1.0.0",
+  last_check: upd.lastCheck,
+  available: upd.found ? { ...upd.found } : null,
+  restart_required: upd.installed,
+});
+const emitUpdate = (e: UpdateProgress): void => updateListeners.forEach((l) => l(e));
 const emit = (e: RenderProgress) => listeners.forEach((l) => l(e));
 let timer: ReturnType<typeof setInterval> | null = null;
 let job: { kind: RenderJob; percent: number; output: string | null } | null = null;
@@ -380,7 +411,7 @@ export const mockApi: Api = {
   async appInfo(): Promise<AppInfo> {
     const p = typeof navigator !== "undefined" ? navigator.platform : "";
     return delay({
-      version: "1.1.0-beta.3 (démonstration)",
+      version: "1.2.0-beta.1 (démonstration)",
       preset_version: preset.installed_version ?? "non installé",
       os: /mac/i.test(p) ? "macos" : /win/i.test(p) ? "windows" : "linux",
       translocated: typeof location !== "undefined" && new URLSearchParams(location.search).has("translocated"),
@@ -616,6 +647,57 @@ export const mockApi: Api = {
   async onSoundProgress(callback) {
     soundListeners.add(callback);
     return () => soundListeners.delete(callback);
+  },
+  async updateStatus() {
+    return delay(updateStatusNow());
+  },
+  async setUpdateMode(mode) {
+    upd.mode = mode;
+    if (mode === "off" || mode === "ask") upd.found = null;
+    return delay(updateStatusNow());
+  },
+  async checkUpdate(manual) {
+    // Même règle que le backend : jamais de « réseau » en mode « ask » ou « off ».
+    if (upd.installed || (upd.mode !== "stable" && upd.mode !== "beta")) return delay(updateStatusNow());
+    upd.lastCheck = Math.floor(Date.now() / 1000);
+    await delay(undefined, 600);
+    const hit = upd.mode === "beta" ? MOCK_UPDATE : null;
+    upd.found = hit && (manual || hit.version !== upd.skipped) ? { ...hit } : null;
+    return updateStatusNow();
+  },
+  async skipUpdate(version) {
+    upd.skipped = version;
+    if (upd.found?.version === version) upd.found = null;
+    return delay(updateStatusNow());
+  },
+  async installUpdate() {
+    if (upd.installed || !upd.found) throw new Error("Aucune mise à jour à installer.");
+    if (job) throw new Error("Une vidéo est en cours de création : attendez la fin avant de mettre à jour.");
+    const total = 24_000_000;
+    let downloaded = 0;
+    emitUpdate({ phase: "download", downloaded, total });
+    await new Promise<void>((resolve) => {
+      upd.timer = setInterval(() => {
+        downloaded = Math.min(total, downloaded + 4_000_000);
+        emitUpdate({ phase: "download", downloaded, total });
+        if (downloaded >= total) {
+          if (upd.timer) clearInterval(upd.timer);
+          upd.timer = null;
+          resolve();
+        }
+      }, 300);
+    });
+    emitUpdate({ phase: "install", downloaded: total, total });
+    await delay(undefined, 400);
+    upd.installed = true;
+    emitUpdate({ phase: "done", downloaded: total, total });
+  },
+  async restartApp() {
+    mockUi.notify("Dans l'application, CPAL Diaporama redémarrerait maintenant.");
+  },
+  async onUpdateProgress(callback) {
+    updateListeners.add(callback);
+    return () => updateListeners.delete(callback);
   },
   mediaUrl: () => null,
   async onProgress(callback) {

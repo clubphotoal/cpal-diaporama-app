@@ -25,9 +25,10 @@ use crate::images;
 use crate::journal;
 use crate::paths::{self, Paths};
 use crate::recent::{self, RecentProject};
+use crate::updates::{self, UpdateMode};
 use crate::views::{
     self, AppInfo, JobName, MusicSound, MusicView, ProgressEvent, ProjectView, RereadResult,
-    SoundProgress, SuggestResult, VideoSoundCheck,
+    SoundProgress, SuggestResult, UpdateInfo, UpdateStatus, VideoSoundCheck,
 };
 
 type Res<T> = Result<T, String>;
@@ -109,9 +110,26 @@ struct Inner {
     outputs: HashSet<PathBuf>,
 }
 
+/// Drapeau « installation en cours », relâché à la sortie.
+pub struct InstallGuard<'a>(&'a AtomicBool);
+
+impl Drop for InstallGuard<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
+}
+
 pub struct Backend {
     pub paths: Paths,
     inner: Mutex<Inner>,
+    /// Mise à jour trouvée par la dernière vérification (installée par `install_update`).
+    pending_update: Mutex<Option<tauri_plugin_updater::Update>>,
+    /// Mise à jour déjà installée (macOS) : il ne reste qu'à redémarrer, rien n'est retéléchargé.
+    installed_update: Mutex<Option<UpdateInfo>>,
+    /// Une installation est en cours : exclut un rendu et une seconde installation.
+    installing: AtomicBool,
+    /// Le canal vient de changer : une vérification est permise après 60 s (au lieu de 24 h).
+    update_recheck: AtomicBool,
     render_token: Mutex<Option<CancellationToken>>,
     /// Annulation de « Vérifier le son de vidéos… » en cours.
     sound_check_token: Mutex<Option<CancellationToken>>,
@@ -386,6 +404,10 @@ impl Backend {
                 music: None,
                 outputs: HashSet::new(),
             }),
+            pending_update: Mutex::new(None),
+            installed_update: Mutex::new(None),
+            installing: AtomicBool::new(false),
+            update_recheck: AtomicBool::new(false),
             render_token: Mutex::new(None),
             sound_check_token: Mutex::new(None),
             rendering: AtomicBool::new(false),
@@ -453,6 +475,186 @@ impl Backend {
     fn update_settings(&self, change: impl FnOnce(&mut Settings)) {
         let mut inner = lock(&self.inner);
         self.change_settings(&mut inner, change);
+    }
+
+    // --- Mises à jour (voir `updates.rs`) -----------------------------------------------------
+
+    fn update_mode(&self) -> UpdateMode {
+        UpdateMode::from_setting(self.string_setting("update_mode").as_deref())
+    }
+
+    fn update_last_check(&self) -> Option<u64> {
+        lock(&self.inner)
+            .settings
+            .extra
+            .get("update_last_check")
+            .and_then(|v| v.as_u64())
+    }
+
+    /// État des mises à jour, sans réseau.
+    pub fn update_status(&self) -> UpdateStatus {
+        let installed = lock(&self.installed_update).clone();
+        UpdateStatus {
+            supported: updates::supported(),
+            mode: self.update_mode(),
+            current_version: env!("CARGO_PKG_VERSION").to_string(),
+            last_check: self.update_last_check(),
+            restart_required: installed.is_some(),
+            available: installed
+                .or_else(|| lock(&self.pending_update).as_ref().map(updates::info_from)),
+        }
+    }
+
+    /// Enregistre le choix de l'usager. Un changement de canal oublie la mise à jour trouvée mais
+    /// PAS la date de dernière vérification : les plafonds (24 h, 60 s) valent pour tous les
+    /// modes. Le nouveau canal peut être vérifié tout de suite, sous réserve de 60 s depuis la
+    /// dernière requête.
+    pub fn set_update_mode(&self, mode: UpdateMode) -> UpdateStatus {
+        if mode != self.update_mode() {
+            // Le mode est écrit AVANT de vider la mise à jour : un résultat de l'ancien canal
+            // qui arrive ensuite est refusé par `store_found_update`.
+            self.update_settings(|s| {
+                s.extra.insert("update_mode".into(), mode.as_str().into());
+            });
+            self.update_recheck
+                .store(mode.is_active(), Ordering::SeqCst);
+            *lock(&self.pending_update) = None;
+        }
+        self.update_status()
+    }
+
+    /// Décide d'une vérification réseau et, si elle a lieu, enregistre l'horodatage AVANT la
+    /// requête : un échec n'est jamais réessayé avant le créneau suivant. `Ok(None)` : rien à
+    /// faire (mode inactif, non pris en charge, ou automatique trop tôt) ; `Err` : vérification
+    /// manuelle trop rapprochée de la précédente.
+    pub fn claim_update_check(&self, now: u64, manual: bool) -> Res<Option<UpdateMode>> {
+        self.claim_update_check_with(updates::supported(), now, manual)
+    }
+
+    pub fn claim_update_check_with(
+        &self,
+        supported: bool,
+        now: u64,
+        manual: bool,
+    ) -> Res<Option<UpdateMode>> {
+        if !supported || lock(&self.installed_update).is_some() {
+            return Ok(None);
+        }
+        // Mode et dernière vérification lus sous le même verrou que l'écriture.
+        let mut inner = lock(&self.inner);
+        let mode = UpdateMode::from_setting(
+            inner
+                .settings
+                .extra
+                .get("update_mode")
+                .and_then(|v| v.as_str()),
+        );
+        if !mode.is_active() {
+            return Ok(None);
+        }
+        let last = inner
+            .settings
+            .extra
+            .get("update_last_check")
+            .and_then(|v| v.as_u64());
+        let short = manual || self.update_recheck.load(Ordering::SeqCst);
+        if !updates::should_check(now, last, mode, short) {
+            return if manual {
+                Err(updates::MSG_TOO_SOON.into())
+            } else {
+                Ok(None)
+            };
+        }
+        self.update_recheck.store(false, Ordering::SeqCst);
+        self.change_settings(&mut inner, |s| {
+            s.extra.insert("update_last_check".into(), now.into());
+        });
+        Ok(Some(mode))
+    }
+
+    /// Range le résultat d'une vérification (après filtrage : jamais de retour en arrière, ni de
+    /// version ignorée en automatique, ni de bêta sur le canal stable). Ignoré si le canal a
+    /// changé pendant la requête.
+    pub fn store_found_update(
+        &self,
+        found: Option<tauri_plugin_updater::Update>,
+        mode: UpdateMode,
+        manual: bool,
+    ) {
+        let skipped = self.string_setting("update_skipped_version");
+        let mut pending = lock(&self.pending_update);
+        if self.update_mode() != mode || lock(&self.installed_update).is_some() {
+            return;
+        }
+        *pending = found.filter(|u| {
+            updates::accept_candidate(
+                env!("CARGO_PKG_VERSION"),
+                &u.version,
+                mode,
+                skipped.as_deref(),
+                manual,
+            )
+        });
+    }
+
+    pub fn pending_update(&self) -> Option<tauri_plugin_updater::Update> {
+        lock(&self.pending_update).clone()
+    }
+
+    /// Prend le droit d'installer (une installation à la fois, jamais pendant un rendu). Le
+    /// rendu et l'installation s'excluent : chacun pose son drapeau puis lit celui de l'autre.
+    pub fn begin_install(&self) -> Res<InstallGuard<'_>> {
+        if self.installing.swap(true, Ordering::SeqCst) {
+            return Err(updates::MSG_INSTALLING.into());
+        }
+        let guard = InstallGuard(&self.installing);
+        if self.is_rendering() {
+            return Err(updates::MSG_RENDERING.into());
+        }
+        Ok(guard)
+    }
+
+    /// Le canal courant autorise-t-il encore l'installation ?
+    pub fn update_channel_active(&self) -> bool {
+        self.update_mode().is_active()
+    }
+
+    /// Une installation est en cours.
+    pub fn is_installing(&self) -> bool {
+        self.installing.load(Ordering::SeqCst)
+    }
+
+    /// Installation réussie : la mise à jour n'est plus retéléchargeable, il faut redémarrer.
+    pub fn mark_update_installed(&self, info: UpdateInfo) {
+        *lock(&self.pending_update) = None;
+        *lock(&self.installed_update) = Some(info);
+    }
+
+    /// « Ignorer cette version » : n'est plus proposée par les vérifications automatiques.
+    pub fn skip_update(&self, version: &str) -> Res<UpdateStatus> {
+        let v = version.trim();
+        if v.is_empty()
+            || v.len() > 64
+            || semver::Version::parse(v.trim_start_matches('v')).is_err()
+        {
+            return Err("Version inconnue.".into());
+        }
+        if lock(&self.installed_update).is_some() {
+            return Ok(self.update_status());
+        }
+        self.update_settings(|s| {
+            s.extra
+                .insert("update_skipped_version".into(), v.to_string().into());
+        });
+        let mut pending = lock(&self.pending_update);
+        if pending
+            .as_ref()
+            .is_some_and(|u| u.version.trim_start_matches('v') == v.trim_start_matches('v'))
+        {
+            *pending = None;
+        }
+        drop(pending);
+        Ok(self.update_status())
     }
 
     // --- Application ---------------------------------------------------------------------
@@ -1158,6 +1360,10 @@ impl Backend {
         let _gate = lock(&self.render_lock);
         if self.rendering.swap(true, Ordering::SeqCst) {
             return Err(MSG_RENDERING.into());
+        }
+        if self.installing.load(Ordering::SeqCst) {
+            self.rendering.store(false, Ordering::SeqCst);
+            return Err(updates::MSG_INSTALLING.into());
         }
         let token = CancellationToken::new();
         *lock(&self.render_token) = Some(token.clone());

@@ -3,6 +3,7 @@
   "bundle": {
     "active": true,
     "targets": ["nsis"],
+    "createUpdaterArtifacts": true,
     "externalBin": ["binaries/ffmpeg", "binaries/ffprobe"],
     "resources": {
       "binaries/FFMPEG-LICENSE.txt": "FFMPEG-LICENSE.txt",
@@ -14,6 +15,13 @@
         "installMode": "currentUser",
         "languages": ["French"],
         "displayLanguageSelector": false
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "windows": {
+        "installMode": "passive"
       }
     }
   }

@@ -50,6 +50,9 @@ else
   echo "avertissement : shellcheck absent, étape sautée"
 fi
 
+etape "Test de tools/manifeste-maj.sh"
+tools/test-manifeste-maj.sh
+
 etape "cargo deny"
 if command -v cargo-deny >/dev/null; then
   cargo deny --locked check

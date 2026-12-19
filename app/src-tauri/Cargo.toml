@@ -21,6 +21,11 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = ["protocol-asset"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
+# Mises à jour : utilisé côté Rust seulement (aucune permission updater:* pour l'interface).
+tauri-plugin-updater = "2"
+semver = "1"
+time = { version = "0.3", features = ["formatting"] }
+url = "2"
 
 diaporama-core = { path = "../../crates/diaporama-core" }
 

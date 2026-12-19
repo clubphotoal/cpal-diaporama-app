@@ -11,6 +11,7 @@ pub mod preset;
 pub mod recent;
 pub mod render_job;
 pub mod state;
+pub mod updates;
 pub mod views;
 
 #[cfg(test)]
@@ -39,7 +40,16 @@ pub const fn os_name() -> &'static str {
 struct LogGuard(#[allow(dead_code)] Option<tracing_appender::non_blocking::WorkerGuard>);
 
 /// Verrou d'instance unique, conservé jusqu'à la fin du programme.
-struct InstanceGuard(#[allow(dead_code)] Option<instance::InstanceLock>);
+struct InstanceGuard(std::sync::Mutex<Option<instance::InstanceLock>>);
+
+/// Libère le verrou avant un redémarrage (la nouvelle instance doit pouvoir le prendre).
+pub(crate) fn release_instance_lock<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
+    if let Some(guard) = app.try_state::<InstanceGuard>()
+        && let Ok(mut lock) = guard.0.lock()
+    {
+        lock.take();
+    }
+}
 
 /// Une seule confirmation de fermeture à la fois.
 static CLOSE_ASKED: AtomicBool = AtomicBool::new(false);
@@ -137,6 +147,14 @@ fn run_notice(mut context: tauri::Context<tauri::Wry>) {
         .expect("erreur lors du lancement de l'application Tauri");
 }
 
+/// Greffon de mises à jour : la clé publique vient du code (la configuration ne porte qu'une
+/// valeur vide) et aucun appel ne vient de l'interface (aucune permission `updater:*`).
+fn updater_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry, tauri_plugin_updater::Config> {
+    tauri_plugin_updater::Builder::new()
+        .pubkey(updates::UPDATER_PUBKEY)
+        .build()
+}
+
 pub fn run(context: tauri::Context<tauri::Wry>) {
     // Instance unique (audit E2) : verrou dans le dossier des données, avant tout accès à celles-ci.
     let early_root = diaporama_core::data_root();
@@ -152,6 +170,7 @@ pub fn run(context: tauri::Context<tauri::Wry>) {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(updater_plugin())
         .setup(move |app| {
             let data_root = early_root
                 .unwrap_or_else(|| app.path().app_data_dir().expect("dossier des données"));
@@ -179,7 +198,7 @@ pub fn run(context: tauri::Context<tauri::Wry>) {
                     }
                 }
             }
-            app.manage(InstanceGuard(early_lock.take()));
+            app.manage(InstanceGuard(std::sync::Mutex::new(early_lock.take())));
             let backend = Arc::new(Backend::new(paths));
             backend.startup_cleanup();
             // F-2 : ancien fichier temporaire fixe de la v1.0 dans les paramètres de Lightroom.
@@ -225,6 +244,12 @@ pub fn run(context: tauri::Context<tauri::Wry>) {
             commands::cancel_render,
             commands::open_file,
             commands::reveal_file,
+            commands::update_status,
+            commands::set_update_mode,
+            commands::check_update,
+            commands::skip_update,
+            commands::install_update,
+            commands::restart_app,
         ])
         .build(context)
         .expect("erreur lors du lancement de l'application Tauri");

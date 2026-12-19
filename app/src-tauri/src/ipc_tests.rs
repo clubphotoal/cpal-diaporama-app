@@ -28,6 +28,10 @@ fn app(root: &std::path::Path) -> tauri::App<tauri::test::MockRuntime> {
             commands::reorder,
             commands::thumbnail,
             commands::recent_projects,
+            commands::update_status,
+            commands::set_update_mode,
+            commands::check_update,
+            commands::skip_update,
         ])
         .build(mock_context(noop_assets()))
         .unwrap()
@@ -146,4 +150,84 @@ fn commands_speak_the_json_the_front_expects() {
     let recents = call(&window, "recent_projects", serde_json::json!({})).unwrap();
     assert_eq!(recents[0]["name"], "Sortie");
     assert_eq!(recents[0]["photo_count"], 2);
+}
+
+/// Mises à jour : sans choix de l'usager (ou en mode « off »), aucune requête n'est possible (le
+/// greffon n'est pas même enregistré dans ce runtime simulé : une requête échouerait).
+#[test]
+fn update_commands_never_touch_the_network_unless_a_channel_is_chosen() {
+    let root = tempfile::tempdir().unwrap();
+    let app = app(root.path());
+    let window = WebviewWindowBuilder::new(&app, "main", Default::default())
+        .build()
+        .unwrap();
+
+    let status = call(&window, "update_status", serde_json::json!({})).unwrap();
+    assert_eq!(status["mode"], "ask");
+    assert_eq!(status["supported"], false);
+    assert_eq!(status["current_version"], env!("CARGO_PKG_VERSION"));
+    assert!(status["last_check"].is_null());
+    assert!(status["available"].is_null());
+
+    // « ask » : la vérification (automatique ou manuelle) ne fait rien.
+    for manual in [false, true] {
+        let s = call(
+            &window,
+            "check_update",
+            serde_json::json!({ "manual": manual }),
+        )
+        .unwrap();
+        assert_eq!(s["mode"], "ask");
+        assert!(s["last_check"].is_null());
+    }
+
+    let s = call(
+        &window,
+        "set_update_mode",
+        serde_json::json!({ "mode": "off" }),
+    )
+    .unwrap();
+    assert_eq!(s["mode"], "off");
+    for manual in [false, true] {
+        let s = call(
+            &window,
+            "check_update",
+            serde_json::json!({ "manual": manual }),
+        )
+        .unwrap();
+        assert_eq!(s["mode"], "off");
+        assert!(s["last_check"].is_null());
+        assert!(s["available"].is_null());
+    }
+    // Le choix survit dans settings.json.
+    let saved = std::fs::read_to_string(root.path().join("data").join("settings.json")).unwrap();
+    assert!(saved.contains("\"update_mode\": \"off\""));
+
+    // Un mode inconnu est refusé par la conversion des arguments.
+    assert!(
+        call(
+            &window,
+            "set_update_mode",
+            serde_json::json!({ "mode": "nightly" })
+        )
+        .is_err()
+    );
+
+    // « Ignorer » : version valide seulement.
+    let s = call(
+        &window,
+        "skip_update",
+        serde_json::json!({ "version": "9.9.9" }),
+    )
+    .unwrap();
+    assert!(s["available"].is_null());
+    assert!(call(&window, "skip_update", serde_json::json!({ "version": "" })).is_err());
+    assert!(
+        call(
+            &window,
+            "skip_update",
+            serde_json::json!({ "version": "<b>x</b>" })
+        )
+        .is_err()
+    );
 }
