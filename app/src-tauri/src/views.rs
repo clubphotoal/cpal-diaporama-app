@@ -84,6 +84,8 @@ pub struct AppInfo {
     /// Dossier proposé à l'enregistrement : dernier dossier de sortie, sinon Vidéos / Films.
     pub videos_dir: String,
     pub last_source_folder: Option<String>,
+    /// Auteur par défaut des diaporamas (« Paramètres ») ; vide = non configuré.
+    pub default_author: String,
     /// Première ligne de `ffmpeg -version`, `None` s'il est introuvable.
     pub ffmpeg: Option<String>,
     /// Message en français quand ffmpeg manque.

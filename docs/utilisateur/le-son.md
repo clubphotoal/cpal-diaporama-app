@@ -42,7 +42,7 @@ Le niveau est aussi inscrit dans le fichier vidéo lui-même, ce qui permet de l
 
 Par exemple avant une projection :
 
-1. Cliquez sur le bouton **i** (**À propos**) en haut à droite de la fenêtre.
+1. Cliquez sur l'engrenage (**Paramètres**) en haut à droite de la fenêtre.
 2. Dans la section **Niveau sonore**, cliquez sur **Vérifier le son de vidéos…** : une fenêtre
    de sélection s'ouvre.
 3. Choisissez une ou plusieurs vidéos (MP4, MOV, M4V, MKV ou AVI), puis validez.

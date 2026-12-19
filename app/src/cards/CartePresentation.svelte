@@ -19,6 +19,8 @@
   const authors = $derived(app.authors);
   const multi = $derived(lightroom && authors.length > 1);
   const none = $derived(lightroom && authors.length === 0);
+  /** L'auteur vient des « Paramètres » : rien à confirmer ni à saisir. */
+  const usesDefault = $derived(app.defaultAuthor !== "" && app.slideshow.author === app.defaultAuthor);
   const bg = $derived(app.presentation.background);
   const end = $derived(app.end);
   const endText = $derived(app.presentation.end_page.text);
@@ -80,7 +82,10 @@
   />
   <span class="hint">Il apparaît seulement sur la page titre, pas sur les photos.</span>
 </div>
-{#if multi}
+{#if usesDefault}
+  <p class="hint">Auteur par défaut de vos paramètres.</p>
+{/if}
+{#if multi && !usesDefault}
   <div class="notice is-warning">
     <TriangleAlert size={18} strokeWidth={2} class="i" aria-hidden="true" />
     <div>
@@ -105,12 +110,12 @@
       {/if}
     </div>
   </div>
-{:else if none}
+{:else if none && !usesDefault}
   <div class="notice">
     <Info size={18} strokeWidth={2} class="i" aria-hidden="true" />
     <div>Aucun auteur trouvé dans les photos : saisissez l'auteur du diaporama ci-dessus.</div>
   </div>
-{:else if lightroom}
+{:else if lightroom && authors.length === 1}
   <p class="hint">Auteur trouvé dans toutes les photos : {authors[0].name}.</p>
 {/if}
 <div class="field-row">

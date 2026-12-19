@@ -358,6 +358,7 @@ const upd: { mode: UpdateMode; lastCheck: number | null; skipped: string | null;
   installed: false,
   timer: null,
 };
+let defaultAuthor = "";
 const updateListeners = new Set<(e: UpdateProgress) => void>();
 const updateStatusNow = (): UpdateStatus => ({
   supported: true,
@@ -416,7 +417,12 @@ export const mockApi: Api = {
       os: /mac/i.test(p) ? "macos" : /win/i.test(p) ? "windows" : "linux",
       translocated: typeof location !== "undefined" && new URLSearchParams(location.search).has("translocated"),
       videos_dir: VIDEOS_DIR,
+      default_author: defaultAuthor,
     });
+  },
+  async setDefaultAuthor(author) {
+    defaultAuthor = author.trim();
+    return delay(defaultAuthor);
   },
   async clearCache() {
     await delay(undefined);
@@ -536,10 +542,11 @@ export const mockApi: Api = {
   async suggestMissingTitles(): Promise<SuggestResult> {
     const untitled = (p: MockPhoto) => !(shownTitle(p) ?? "").trim();
     let suggested = 0;
-    for (const p of included(st.photos).filter((x) => !x.title_edited && untitled(x))) {
+    for (const p of included(st.photos).filter(untitled)) {
       if (p.lr_suggestion) {
         p.title = p.lr_suggestion;
         p.title_suggested = true;
+        p.title_edited = false;
         suggested++;
       }
     }
@@ -657,8 +664,10 @@ export const mockApi: Api = {
     return delay(updateStatusNow());
   },
   async checkUpdate(manual) {
-    // Même règle que le backend : jamais de « réseau » en mode « ask » ou « off ».
-    if (upd.installed || (upd.mode !== "stable" && upd.mode !== "beta")) return delay(updateStatusNow());
+    // Même règle que le backend : en mode « ask » ou « off », seulement à la demande (`manual`),
+    // sur le canal de la version installée (1.0.0 : stable).
+    const active = upd.mode === "stable" || upd.mode === "beta";
+    if (upd.installed || (!active && !manual)) return delay(updateStatusNow());
     upd.lastCheck = Math.floor(Date.now() / 1000);
     await delay(undefined, 600);
     const hit = upd.mode === "beta" ? MOCK_UPDATE : null;

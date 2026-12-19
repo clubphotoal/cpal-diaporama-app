@@ -378,6 +378,12 @@ describe("auteur et page titre", () => {
     expect(none.slideshow.author).toBe("");
     const manual = presentationDefaults("Sortie", photos(3), "manual");
     expect(manual.slideshow).toEqual({ title: "Sortie", author: "", subtitle: "" });
+    // Auteur par défaut configuré : l'emporte dans les deux modes, sans confirmation.
+    for (const mode of ["lightroom", "manual"] as const) {
+      const set = presentationDefaults("Sortie", photos(3), mode, "", " Marie Roy ");
+      expect(set.slideshow.author).toBe("Marie Roy");
+      expect(set.authorConfirmed).toBe(true);
+    }
   });
 
   it("nom de vidéo : proposé depuis le titre, caractères interdits refusés", () => {

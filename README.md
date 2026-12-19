@@ -51,14 +51,15 @@ depuis Internet et n'envoie aucune donnée vous concernant. Internet sert seulem
 - sous Windows, l'**installateur** télécharge WebView2, un composant d'affichage de Microsoft, s'il
   est absent de l'ordinateur ;
 - les **mises à jour automatiques**, seulement si vous les acceptez (voir ci-dessous) ;
-- le bouton **Vérifier les mises à jour** de la fenêtre « À propos » : tant que vous n'avez pas
-  accepté les mises à jour automatiques, il ouvre la page des versions dans votre navigateur.
+- le bouton **Vérifier les mises à jour** de la fenêtre « À propos » : à chaque clic, l'application
+  fait une vérification, même si les mises à jour automatiques sont désactivées.
 
 ### Mises à jour automatiques
 
 Au premier lancement, l'application vous pose la question une fois : « Vérifier les mises à jour
 une fois par jour ? » Aucun choix n'est présélectionné : **Non**, **Oui, versions stables** ou
-**Oui, y compris les bêtas**. Tant que vous n'avez pas répondu, rien n'est envoyé.
+**Oui, y compris les bêtas**. Tant que vous n'avez pas répondu, aucune vérification automatique n'a
+lieu.
 
 Si vous acceptez, l'application télécharge, au plus une fois par jour, un petit fichier public
 (une requête HTTPS vers github.com, sans identifiant ni compte). GitHub voit votre adresse IP et

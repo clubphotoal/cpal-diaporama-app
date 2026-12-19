@@ -28,6 +28,7 @@ fn app(root: &std::path::Path) -> tauri::App<tauri::test::MockRuntime> {
             commands::reorder,
             commands::thumbnail,
             commands::recent_projects,
+            commands::set_default_author,
             commands::update_status,
             commands::set_update_mode,
             commands::check_update,
@@ -152,10 +153,10 @@ fn commands_speak_the_json_the_front_expects() {
     assert_eq!(recents[0]["photo_count"], 2);
 }
 
-/// Mises à jour : sans choix de l'usager (ou en mode « off »), aucune requête n'est possible (le
+/// Mises à jour : sans choix de l'usager (ou en mode « off »), aucune requête automatique (le
 /// greffon n'est pas même enregistré dans ce runtime simulé : une requête échouerait).
 #[test]
-fn update_commands_never_touch_the_network_unless_a_channel_is_chosen() {
+fn automatic_checks_never_touch_the_network_unless_a_channel_is_chosen() {
     let root = tempfile::tempdir().unwrap();
     let app = app(root.path());
     let window = WebviewWindowBuilder::new(&app, "main", Default::default())
@@ -169,17 +170,15 @@ fn update_commands_never_touch_the_network_unless_a_channel_is_chosen() {
     assert!(status["last_check"].is_null());
     assert!(status["available"].is_null());
 
-    // « ask » : la vérification (automatique ou manuelle) ne fait rien.
-    for manual in [false, true] {
-        let s = call(
-            &window,
-            "check_update",
-            serde_json::json!({ "manual": manual }),
-        )
-        .unwrap();
-        assert_eq!(s["mode"], "ask");
-        assert!(s["last_check"].is_null());
-    }
+    // « ask » : la vérification automatique ne fait rien.
+    let s = call(
+        &window,
+        "check_update",
+        serde_json::json!({ "manual": false }),
+    )
+    .unwrap();
+    assert_eq!(s["mode"], "ask");
+    assert!(s["last_check"].is_null());
 
     let s = call(
         &window,
@@ -188,17 +187,15 @@ fn update_commands_never_touch_the_network_unless_a_channel_is_chosen() {
     )
     .unwrap();
     assert_eq!(s["mode"], "off");
-    for manual in [false, true] {
-        let s = call(
-            &window,
-            "check_update",
-            serde_json::json!({ "manual": manual }),
-        )
-        .unwrap();
-        assert_eq!(s["mode"], "off");
-        assert!(s["last_check"].is_null());
-        assert!(s["available"].is_null());
-    }
+    let s = call(
+        &window,
+        "check_update",
+        serde_json::json!({ "manual": false }),
+    )
+    .unwrap();
+    assert_eq!(s["mode"], "off");
+    assert!(s["last_check"].is_null());
+    assert!(s["available"].is_null());
     // Le choix survit dans settings.json.
     let saved = std::fs::read_to_string(root.path().join("data").join("settings.json")).unwrap();
     assert!(saved.contains("\"update_mode\": \"off\""));
@@ -230,4 +227,35 @@ fn update_commands_never_touch_the_network_unless_a_channel_is_chosen() {
         )
         .is_err()
     );
+}
+
+/// « Paramètres » : l'auteur par défaut est nettoyé, enregistré, relu au lancement suivant, retiré si vide.
+#[test]
+fn default_author_is_persisted() {
+    let root = tempfile::tempdir().unwrap();
+    let reload = || {
+        crate::state::Backend::new(crate::paths::Paths::new(
+            root.path().join("data"),
+            root.path().join("cache"),
+        ))
+        .app_info(None)
+        .default_author
+    };
+    assert_eq!(reload(), "");
+    let app = app(root.path());
+    let window = WebviewWindowBuilder::new(&app, "main", Default::default())
+        .build()
+        .unwrap();
+    let set = |author: &str| {
+        call(
+            &window,
+            "set_default_author",
+            serde_json::json!({ "author": author }),
+        )
+        .unwrap()
+    };
+    assert_eq!(set("  Hélène Tremblay\n"), "Hélène Tremblay");
+    assert_eq!(reload(), "Hélène Tremblay");
+    assert_eq!(set("   "), "");
+    assert_eq!(reload(), "");
 }

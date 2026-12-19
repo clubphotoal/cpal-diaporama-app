@@ -649,7 +649,7 @@ fn sequence_numbered_photo_without_metadata_gets_nothing() {
 }
 
 #[test]
-fn suggestions_skip_excluded_and_member_edited_photos() {
+fn suggestions_skip_excluded_and_titled_photos() {
     let (_dir, mut p) = suggestion_project();
     p.photos
         .iter_mut()
@@ -657,8 +657,33 @@ fn suggestions_skip_excluded_and_member_edited_photos() {
         .unwrap()
         .excluded = true;
     let s2 = p.photos.iter_mut().find(|x| x.file == "s2.jpg").unwrap();
-    s2.title_edited = true; // le membre a volontairement vidé le titre
+    s2.title = Some("Titre du membre".into());
+    s2.title_edited = true;
     assert_eq!(p.suggest_missing_titles(), 0);
+    assert_eq!(
+        by_file(&p, "s2.jpg").title.as_deref(),
+        Some("Titre du membre")
+    );
+}
+
+#[test]
+fn suggestions_cover_titles_erased_by_the_member() {
+    let dir = tempfile::tempdir().unwrap();
+    let folder = dir.path().join("Export");
+    std::fs::create_dir(&folder).unwrap();
+    write(
+        &folder.join("Ville enchantée 2.JPG"),
+        &jpeg(160, 120, [70, 90, 200]),
+    );
+    let scan = source::scan(&folder).unwrap();
+    let mut p = Project::from_scan(&scan, "2026-12-12T10:00:00Z".into(), CreditsSource::Manual);
+    // Titre saisi puis effacé : `title_edited` reste vrai, le titre est vide.
+    p.photos[0].title = None;
+    p.photos[0].title_edited = true;
+    assert_eq!(p.suggest_missing_titles(), 1);
+    let photo = &p.photos[0];
+    assert_eq!(photo.title.as_deref(), Some("Ville enchantée 2"));
+    assert!(photo.title_suggested && !photo.title_edited);
 }
 
 #[test]

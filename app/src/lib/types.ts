@@ -139,6 +139,8 @@ export interface AppInfo {
   videos_dir: string;
   /** Dernier dossier d'images ouvert (ouverture de la fenêtre de choix). */
   last_source_folder?: string | null;
+  /** Auteur par défaut des diaporamas (« Paramètres ») ; vide = non configuré. */
+  default_author: string;
   /** Première ligne de `ffmpeg -version` ; absent si ffmpeg est introuvable. */
   ffmpeg?: string | null;
   /** Message en français quand ffmpeg manque (la création de vidéo est alors impossible). */

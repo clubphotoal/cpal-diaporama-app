@@ -152,6 +152,7 @@ class AppState {
   live = $state("");
   toasts = $state<Toast[]>([]);
   aboutOpen = $state(false);
+  settingsOpen = $state(false);
   presetFileOpen = $state(false);
   /** Projet récent dont la fenêtre « Oublier ce projet ? » est ouverte. */
   forgetTarget = $state<RecentProject | null>(null);
@@ -239,6 +240,8 @@ class AppState {
   tiles = $derived(visibleTiles(this.photos, this.filter, this.snapshot));
   filterInfo = $derived(filterStatus(this.photos, this.filter, this.snapshot));
   authors = $derived(authorsOf(this.photos));
+  /** Auteur par défaut (« Paramètres ») ; vide = non configuré. */
+  defaultAuthor = $derived(this.info?.default_author ?? "");
   index = $derived(clampIndex(this.previewIdx, this.photoCount));
   stagePhoto = $derived<PhotoView | undefined>(this.kept[this.index]);
   rendering = $derived(this.render.state === "running");
@@ -249,6 +252,7 @@ class AppState {
   );
   modalOpen = $derived(
     this.aboutOpen ||
+    this.settingsOpen ||
     this.presetFileOpen ||
     this.forgetTarget !== null ||
     this.updateQuestionOpen ||
@@ -366,15 +370,11 @@ class AppState {
 
   /**
    * Vérification. Automatique : silencieuse, respecte les 24 h du backend. Manuelle (bouton de
-   * « À propos ») : réponse visible ; en mode « ask »/« off », ouvre la page des versions.
+   * « À propos ») : réponse visible, dans tous les modes ; propose la mise à jour trouvée.
    */
   async checkUpdates(manual: boolean): Promise<void> {
     if (this.updateChecking || this.updateInstalling) return;
-    if (!updatesEnabled(this.updateStatus)) {
-      if (manual) await api.openReleases().catch((e) => this.toast(errorMessage(e)));
-      return;
-    }
-    if (!manual && this.rendering) return;
+    if (!manual && (!updatesEnabled(this.updateStatus) || this.rendering)) return;
     this.updateChecking = true;
     this.updateError = null;
     try {
@@ -419,6 +419,11 @@ class AppState {
     this.updateError = null;
   }
 
+  /** Système sans installation automatique (Linux) : page des versions, sur demande explicite. */
+  openReleases(): void {
+    api.openReleases().catch((e) => this.toast(errorMessage(e)));
+  }
+
   async skipUpdate(): Promise<void> {
     const found = this.updateAvailable;
     if (!found || this.updateInstalling) return;
@@ -432,7 +437,7 @@ class AppState {
   }
 
   async installUpdate(): Promise<void> {
-    if (!this.updateAvailable || this.updateInstalling || this.updateReady) return;
+    if (!this.updateAvailable || !this.updateStatus?.supported || this.updateInstalling || this.updateReady) return;
     if (this.rendering || this.#creating) {
       this.updateError = "Une vidéo est en cours de création : attendez la fin, puis réessayez.";
       this.announce(this.updateError);
@@ -554,6 +559,32 @@ class AppState {
       /* stockage indisponible : le choix vaut pour cette session */
     }
     this.#applyTextSize();
+  }
+
+  openAbout(): void {
+    this.updateError = null; // l'échec d'une vérification précédente n'est plus d'actualité
+    this.aboutOpen = true;
+  }
+
+  /** « Paramètres » : auteur par défaut, enregistré ; complète le diaporama ouvert s'il n'a pas d'auteur. */
+  async setDefaultAuthor(value: string): Promise<void> {
+    if (!this.info || value.trim() === this.defaultAuthor) return;
+    try {
+      const saved = await api.setDefaultAuthor(value);
+      this.info = { ...this.info, default_author: saved };
+      this.announce(saved ? `Auteur par défaut : ${saved}.` : "Auteur par défaut retiré.");
+      this.#fillMissingAuthor();
+    } catch (e) {
+      this.#fail(e);
+    }
+  }
+
+  /** Diaporama ouvert sans auteur : prend l'auteur par défaut. Un auteur déjà inscrit n'est jamais remplacé. */
+  #fillMissingAuthor(): void {
+    if (!this.folder || !this.defaultAuthor || this.slideshow.author.trim() || this.rendering) return;
+    this.slideshow = { ...this.slideshow, author: this.defaultAuthor };
+    this.authorConfirmed = true;
+    this.#pushSlideshow();
   }
 
   #applyTextSize(): void {
@@ -725,13 +756,14 @@ class AppState {
     this.presentation = view.presentation;
     const fresh = !view.slideshow.title.trim() && !view.slideshow.author.trim();
     if (fresh) {
-      const d = presentationDefaults(view.folder_name, view.photos, view.credits_source, view.slideshow.subtitle);
+      const d = presentationDefaults(view.folder_name, view.photos, view.credits_source, view.slideshow.subtitle, this.defaultAuthor);
       this.slideshow = d.slideshow;
       this.authorConfirmed = d.authorConfirmed;
       this.#pushSlideshow();
     } else {
       this.slideshow = view.slideshow;
       this.authorConfirmed = view.author_confirmed;
+      this.#fillMissingAuthor();
     }
     this.filter = "all";
     this.snapshot = new Set();
@@ -783,7 +815,7 @@ class AppState {
   #refreshAuthorIfGone(): void {
     if (this.credits !== "lightroom") return;
     if (this.authors.some((a) => a.name === this.slideshow.author)) return;
-    const d = presentationDefaults(this.folder?.name ?? "", this.photos, "lightroom", this.slideshow.subtitle);
+    const d = presentationDefaults(this.folder?.name ?? "", this.photos, "lightroom", this.slideshow.subtitle, this.defaultAuthor);
     this.slideshow = { ...this.slideshow, author: d.slideshow.author };
     this.authorConfirmed = d.authorConfirmed;
     this.#pushSlideshow();
@@ -960,9 +992,10 @@ class AppState {
       const byFile = new Map(r.project.photos.map((p) => [p.file, p]));
       for (const p of this.photos) {
         const s = byFile.get(p.file);
-        if (s?.title_suggested && !hasTitle(p) && !p.title_edited) {
+        if (s?.title_suggested && !hasTitle(p) && !this.#titleTimers.has(p.file)) {
           p.title = s.title;
           p.title_suggested = true;
+          p.title_edited = false;
         }
       }
       if (r.suggested > 0) this.#invalidatePreview();
@@ -1105,7 +1138,7 @@ class AppState {
       this.credits = view.credits_source;
       this.photos = view.photos;
       this.#invalidatePreview();
-      const d = presentationDefaults(this.folder?.name ?? "", this.photos, mode, this.slideshow.subtitle);
+      const d = presentationDefaults(this.folder?.name ?? "", this.photos, mode, this.slideshow.subtitle, this.defaultAuthor);
       this.slideshow = d.slideshow;
       this.authorConfirmed = d.authorConfirmed;
       this.#pushSlideshow();

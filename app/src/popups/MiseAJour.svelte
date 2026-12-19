@@ -10,6 +10,8 @@
   const percent = $derived(updatePercent(app.updateProgress));
   const phase = $derived(app.updateProgress?.phase);
   const busyRender = $derived(app.rendering);
+  /** Faux sous Linux : la version est annoncée, mais aucun installateur n'est publié. */
+  const installable = $derived(app.updateStatus?.supported ?? false);
 </script>
 
 {#if info || app.updateReady}
@@ -53,7 +55,9 @@
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
         <pre class="update-notes" role="region" tabindex="0" aria-label="Notes de la version">{plainNotes(info.notes)}</pre>
       {/if}
-      {#if busyRender}
+      {#if !installable}
+        <p class="hint">L'installation automatique n'est pas offerte sur ce système.</p>
+      {:else if busyRender}
         <p class="hint">Une vidéo est en cours de création : l'installation sera possible à la fin.</p>
       {/if}
     {/if}
@@ -67,9 +71,13 @@
       {:else if !app.updateInstalling}
         <button type="button" class="cpal-btn-secondary" onclick={() => void app.skipUpdate()}>Ignorer cette version</button>
         <button type="button" class="cpal-btn-secondary" onclick={() => app.closeUpdateConfirm()}>Plus tard</button>
-        <button type="button" class="cpal-btn" data-autofocus disabled={busyRender} onclick={() => void app.installUpdate()}>
-          Installer maintenant
-        </button>
+        {#if installable}
+          <button type="button" class="cpal-btn" data-autofocus disabled={busyRender} onclick={() => void app.installUpdate()}>
+            Installer maintenant
+          </button>
+        {:else}
+          <button type="button" class="cpal-btn" data-autofocus onclick={() => app.openReleases()}>Ouvrir la page des versions</button>
+        {/if}
       {/if}
     {/snippet}
   </Modal>

@@ -418,6 +418,28 @@ describe("présentation (D-33)", () => {
     expect(app.slideshow.author).toBe("Hélène Tremblay");
   });
 
+  it("auteur par défaut : complète un auteur vide, sert aux nouveaux diaporamas, ne remplace rien", async () => {
+    app.info = { version: "", preset_version: "", os: "linux", translocated: false, videos_dir: "", default_author: "" };
+    const set = async (name: string) => {
+      const p = app.setDefaultAuthor(name);
+      await settle();
+      await p;
+    };
+    await openFolder("automne");
+    await set("Marie Roy");
+    expect(app.defaultAuthor).toBe("Marie Roy");
+    expect(app.slideshow.author).toBe("Hélène Tremblay"); // déjà inscrit : gardé
+    app.setSlideshowField("author", "");
+    await set("Marie Gagnon");
+    expect(app.slideshow.author).toBe("Marie Gagnon");
+    await openFolder("auteurs");
+    expect(app.slideshow.author).toBe("Marie Gagnon");
+    expect(app.authorConfirmed).toBe(true);
+    await set("");
+    await openFolder("auteurs");
+    expect(app.authorConfirmed).toBe(false);
+  });
+
   it("un titre de diaporama vide bloque", async () => {
     await openFolder("automne");
     await chooseMusic("debussy");

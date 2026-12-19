@@ -105,6 +105,12 @@ pub fn open_link(app: AppHandle, link: ExternalLink) -> CmdResult<()> {
     })
 }
 
+/// Auteur par défaut des diaporamas (« Paramètres ») ; rend la valeur enregistrée.
+#[tauri::command(async)]
+pub fn set_default_author(state: Shared<'_>, author: String) -> CmdResult<String> {
+    Ok(state.set_default_author(&author))
+}
+
 // --- Mises à jour (voir `updates.rs`) --------------------------------------------------------
 
 /// État des mises à jour. Jamais de réseau.
@@ -119,8 +125,8 @@ pub fn set_update_mode(state: Shared<'_>, mode: UpdateMode) -> CmdResult<UpdateS
     Ok(state.set_update_mode(mode))
 }
 
-/// Vérifie les mises à jour (réseau seulement en mode stable ou bêta, si prises en charge ; le
-/// rythme est imposé ici : 24 h en automatique, 60 s en manuel).
+/// Vérifie les mises à jour. Automatique : réseau seulement en mode stable ou bêta, si prises en
+/// charge, une fois par 24 h. Manuelle (bouton) : dans tous les modes, 60 s d'écart.
 #[tauri::command]
 pub async fn check_update<R: Runtime>(
     app: AppHandle<R>,

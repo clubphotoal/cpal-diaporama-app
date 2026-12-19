@@ -209,6 +209,7 @@ pub fn run(context: tauri::Context<tauri::Wry>) {
         .on_window_event(on_window_event)
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
+            commands::set_default_author,
             commands::clear_cache,
             commands::open_logs,
             commands::open_releases,
