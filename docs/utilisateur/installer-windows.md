@@ -20,20 +20,19 @@ L'image montre une version plus ancienne : le numéro et la présentation de la 
 
 Votre navigateur peut demander si vous voulez **conserver** ce fichier. Choisissez **Conserver**.
 
-## 2. Lancer l'installateur : l'avertissement de Windows
+## 2. Lancer l'installateur : l'avertissement possible de Windows
 
 L'installateur **n'est pas « signé »** : le club ne paie pas le certificat qui permettrait à Windows
-de reconnaître son auteur. Windows affiche donc, au premier lancement, un écran bleu :
-**« Windows a protégé votre ordinateur »**. Cela ne veut pas dire qu'un virus a été trouvé : Windows
-signale qu'il ne connaît pas ce fichier. Continuez seulement si vous l'avez téléchargé depuis la page
-indiquée au point 1.
+de reconnaître son auteur. Windows peut donc afficher, au premier lancement, un écran bleu :
+**« Windows a protégé votre ordinateur »**. Il n'apparaît pas sur tous les ordinateurs : si
+l'installateur s'ouvre directement, passez à la section 3. Cet écran ne veut pas dire qu'un virus a
+été trouvé : Windows signale qu'il ne connaît pas ce fichier. Continuez seulement si vous l'avez
+téléchargé depuis la page indiquée à la section 1.
 
 1. Double-cliquez sur le fichier téléchargé.
-2. Sur l'écran bleu, cliquez sur **Informations complémentaires** (le texte en petit, sous le
+2. Si l'écran bleu apparaît, cliquez sur **Informations complémentaires** (le texte en petit, sous le
    message). **Ne cliquez pas sur « Ne pas exécuter ».**
 3. Un bouton **Exécuter quand même** apparaît en bas. Cliquez dessus.
-
-<!-- capture à fournir : win-smartscreen.png -->
 
 Une fois les informations affichées, la ligne « Application » indique le nom du fichier téléchargé
 (`CPAL-Diaporama-…-setup.exe`).

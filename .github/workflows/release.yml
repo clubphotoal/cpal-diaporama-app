@@ -590,7 +590,7 @@ jobs:
             à ouvrir puis glisser dans Applications. Premier lancement : clic droit > Ouvrir, ou
             Réglages Système > Confidentialité et sécurité > « Ouvrir quand même ».
           - **Windows 10 / 11 (64 bits)** : \`CPAL-Diaporama-$VERSION-Windows-x64-setup.exe\`,
-            sans droits d'administrateur. SmartScreen : « Informations complémentaires » puis
+            sans droits d'administrateur. Si SmartScreen s'affiche : « Informations complémentaires » puis
             « Exécuter quand même ».
           - **Lightroom Classic** : \`CPAL-Diaporama.lrtemplate\` (paramètre d'export prédéfini).
             L'application sait aussi l'installer elle-même ; renommer ce fichier
