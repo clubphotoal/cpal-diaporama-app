@@ -13,7 +13,6 @@ flouter), recadrage serré sur l'élément utile.
 |---|---|---|
 | `mac-github-versions.png` | installer-mac (§ 1) | À refaire : l'image actuelle montre un brouillon de la 0.9.0-beta.4. Page publique de la version courante, section **Assets** ouverte, fichier `-macOS.dmg` entouré en rouge |
 | `win-github-versions.png` | installer-windows (§ 1) | À refaire, même raison : fichier `-Windows-x64-setup.exe` entouré en rouge |
-| `win-smartscreen.png` | installer-windows (§ 2) | À refaire avec l'installateur de CPAL Diaporama (l'ancienne image, retirée, montrait un autre programme) : l'écran bleu avant et après le clic sur « Informations complémentaires » |
 
 Quand les deux images `*-github-versions` sont remplacées, retirez des fiches la phrase « L'image
 montre une version plus ancienne ».
